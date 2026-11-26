@@ -104,6 +104,8 @@ class ListingRequest(BaseModel):
     location: Location
 
     payment: Payment
+    owner_type: Literal["private", "business"]
+
     expires_in: int = 30 # days
 
     @model_validator(mode="after")
@@ -186,12 +188,13 @@ class AttributeRequest(BaseModel):
         return self
 
 
-class FilterOption(BaseModel):
-    key: str = Field(min_length=1)
-    label: str = Field(min_length=1)
+# class FilterOption(BaseModel):
+#     key: str = Field(min_length=1)
+#     label: str = Field(min_length=1)
 
 class BaseFilterRequest(BaseModel):
     key: str = Field(min_length=1, max_length=100)
+    field: str = Field(min_length=1, max_length=100)
     label: str = Field(min_length=1, max_length=100)
 
     type: Literal[
@@ -203,7 +206,7 @@ class BaseFilterRequest(BaseModel):
         "text"
     ]
 
-    options: list[FilterOption] | None = None
+    options: list[str] | None = None
     min: float | None = None
     max: float | None = None
 
@@ -235,6 +238,7 @@ class FilterRequest(BaseFilterRequest):
 class SpecialFilterRequest(BaseFilterRequest):
     subcategory_id: str
     unit: str | None = None
+    is_active: bool
 
 class Profile(BaseModel):
     fullname: str | None = None

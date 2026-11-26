@@ -1,17 +1,20 @@
 from datetime import datetime as dt, timezone, timedelta
+import json
 from typing import Annotated
 import bson
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pymongo import ReturnDocument
 
 from models import ListingRequest
 from mongodb import *
 from auth.services.auth_service import get_current_user_id
-from routes.route_utils import belongs_to_attribute, serialize_listings, swagger_bearer_scheme
+from routes.route_utils import belongs_to_attribute, get_applicable_filters, query_builder, serialize_listings, swagger_bearer_scheme, validate_filters
 
 
 router = APIRouter()
 invalid_id_exception = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid ID format")
+permission_denied_exception = HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")
 
 
 # AUTHORIZED
@@ -52,7 +55,7 @@ def create_listing(
             "city": listing.location.city,
             "district": listing.location.district
         },
-        # "attribute_id": str(attribute_id),
+
         "attributes": attributes,
         "payment": {
             "payment_method": listing.payment.payment_method,
@@ -60,9 +63,10 @@ def create_listing(
             "currency": listing.payment.currency,
         },
 
-        "status": "active", # --  "sold" / "expired"
+        "status": "active", # --  "sold" / "expired" / "unavailable" / "rejected"
         "views_count": 0,
- 
+
+        "owner_type": listing.owner_type, # --  "Private" / "Business",
         "created_at": dt.now(timezone.utc),
         "expires_at": expiration
     }
@@ -80,6 +84,7 @@ def create_listing(
 @router.get("/listings")
 def get_listings(
     subcategory_id: str,
+    filters: str | None = None,
     limit: int = Query(20, ge=1, le=100),
     skip: int = Query(0, ge=0),
     current_user: str = Depends(get_current_user_id)
@@ -89,40 +94,100 @@ def get_listings(
     except bson.errors.InvalidId:
         raise invalid_id_exception
 
-    query = {
-        "current_subcategory": sub_id,
-        "status": "active",
-        "expires_at": { "$gt": dt.now(timezone.utc) }
-    }
+    try:
+        filters = json.loads(filters) if filters else {}
+    except json.JSONDecodeError:
+        raise HTTPException(400, "Invalid filters")
 
-    projection = {
-        "seller_id": 1,
-        "title": 1,
-        "description": 1,
+    filter_definitions = get_applicable_filters(sub_id)
 
-        "category": 1,
-        "subcategory_path": 1,
-        "current_subcategory": 1,
+    validate_filters(filters, filter_definitions)
 
-        "location": 1,
-        "attributes": 1,
-
-        "views_count": 1,
-        "created_at": 1,
-    }
+    # Build MongoDB query
+    query = query_builder(
+        subcategory_id=sub_id,
+        filters=filters,
+        filter_definitions=filter_definitions
+    )
 
     cursor = (
-        listings_collection.find(query, projection)
+        listings_collection.find(query)
         .sort("created_at", -1)
         .skip(skip)
         .limit(limit)
     )
+
     listings = list(cursor)
 
     return {
         "ok": True,
         "count": len(listings),
-        "listings": serialize_listings(listings),
+        "listings": serialize_listings(listings)
+    }
+
+
+# AUTHORIZED
+@router.get("/listing/{listing_id}")
+def get_single_listing(
+    listing_id: str,
+    current_user: str = Depends(get_current_user_id),
+):
+    try:
+        listing_id = ObjectId(listing_id)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    listing = listings_collection.find_one_and_update(
+        { "_id": listing_id },
+        { "$inc": { "views_count": 1 } },
+        return_document=ReturnDocument.AFTER
+    )
+
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    listing['_id'] = str(listing['_id'])
+    listing['seller_id'] = str(listing['seller_id'])
+    listing['category'] = str(listing['category'])
+    listing['current_subcategory'] = str(listing['current_subcategory'])
+    listing['subcategory_path'] = [str(i) for i in listing['subcategory_path']]
+
+    return {
+        "ok": True,
+        "listing_id": str(listing_id),
+        "listing": listing,
+    }
+
+# AUTHORIZED & ADMIN
+@router.put("/listings/reject-listing/{listing_id}")
+def reject_listing(
+    listing_id: str,
+
+    request: Request,
+    _: Annotated[str, Depends(swagger_bearer_scheme)]
+):
+    if not request.state.admin:
+        raise permission_denied_exception
+
+    try:
+        listing_id = ObjectId(listing_id)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    listing = listings_collection.find_one({ "_id": listing_id })
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    if listing['status'] in ["expired", "sold", "rejected", "unavailable"]:
+        return {
+            "ok": False,
+            "message": f"Cannot reject this listing. Status '{listing['status']}'"
+        }
+
+    updated = listings_collection.update_one({ "_id": listing_id }, { "$set": { "status": "rejected" } })
+    return {
+        "ok": True,
+        "update": "Updated successfuly" if updated.modified_count == 1 else f"Updated {updated.modified_count}, something went wrong"
     }
 
 
@@ -153,4 +218,3 @@ def delete_listing(
         "listing_id": str(listing_id),
         "deleted": "Success" if del_count else "Failed",
     }
-

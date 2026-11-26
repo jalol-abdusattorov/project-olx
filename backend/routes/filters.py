@@ -45,30 +45,16 @@ def create_special_filter(
     request: Request,
     _: Annotated[str, Depends(swagger_bearer_scheme)],
 ):
+    if not request.state.admin:    
+        raise permission_denied_exception
+
     try:
         subcategory_id = ObjectId(special_filter.subcategory_id)
     except bson.errors.InvalidId:
         raise invalid_id_exception
 
-    if not request.state.admin:    
-        raise permission_denied_exception
-
-    new_filter = {
-        "key": special_filter.key,
-        "label": special_filter.label,
-
-        "type": special_filter.type,
-        "subcategory_id": subcategory_id,
-
-        "scope": "special",
-        "options": special_filter.options,
-
-        "unit": special_filter.unit,
-        "min": special_filter.min,
-        "max": special_filter.max,
-
-        "is_active": True
-    }
+    new_filter = special_filter.model_dump(exclude_none=True)
+    new_filter["subcategory_id"] = subcategory_id
 
     filter_id = filters_collection.insert_one(new_filter).inserted_id
 

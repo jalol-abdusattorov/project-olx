@@ -130,9 +130,9 @@ def delete_user_account(
     if not request.state.admin:
         raise permission_denied_exception
 
-    deleted_user = users_collection.find_one_and_delete({ "_id": uid })
-    if not deleted_user:
-        raise HTTPException(status_code=404, detail="User not found")
+    # deleted_user = users_collection.find_one_and_delete({ "_id": uid })
+    # if not deleted_user:
+    #     raise HTTPException(status_code=404, detail="User not found")
 
     if delete_listings:
         deleted_count = listings_collection.delete_many({ "seller_id": uid }).deleted_count
@@ -142,4 +142,8 @@ def delete_user_account(
             "deleted": f"Deleted {deleted_count} documents (listings)" if deleted_count else "Deleted 0 documents (listings). User never had listings"
         }
 
-    listings_collection.update_many({  })
+    update = listings_collection.update_many({ "seller_id": uid }, { "$set": { "status": "unavailable" } })
+    return {
+        "ok": True,
+        "message": f"Updated {update.modified_count} documents (listings)" if update.modified_count >= 1 else f"Updated {update.modified_count} document (listing), something went wrong"
+    }
