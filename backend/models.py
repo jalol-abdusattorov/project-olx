@@ -188,10 +188,6 @@ class AttributeRequest(BaseModel):
         return self
 
 
-# class FilterOption(BaseModel):
-#     key: str = Field(min_length=1)
-#     label: str = Field(min_length=1)
-
 class BaseFilterRequest(BaseModel):
     key: str = Field(min_length=1, max_length=100)
     field: str = Field(min_length=1, max_length=100)
@@ -261,3 +257,8 @@ class UserEditRequest(BaseModel):
             self.profile.about = self.profile.about.strip() if self.profile.about else None
 
         return self
+
+
+class BuyListingRequest(BaseModel):
+    fullname: str = Field(min_length=2, max_length=80)
+    phone: str = Field(min_length=7, max_length=20)

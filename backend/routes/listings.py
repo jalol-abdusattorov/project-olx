@@ -6,7 +6,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pymongo import ReturnDocument
 
-from models import ListingRequest
+from models import ListingRequest, BuyListingRequest
 from mongodb import *
 from auth.services.auth_service import get_current_user_id
 from routes.route_utils import belongs_to_attribute, get_applicable_filters, query_builder, serialize_listings, swagger_bearer_scheme, validate_filters
@@ -65,6 +65,10 @@ def create_listing(
 
         "status": "active", # --  "sold" / "expired" / "unavailable" / "rejected"
         "views_count": 0,
+
+        "buyer_id": None,
+        "buyer_info": None,
+        "sold_at": None,
 
         "owner_type": listing.owner_type, # --  "Private" / "Business",
         "created_at": dt.now(timezone.utc),
@@ -151,12 +155,15 @@ def get_single_listing(
     listing['category'] = str(listing['category'])
     listing['current_subcategory'] = str(listing['current_subcategory'])
     listing['subcategory_path'] = [str(i) for i in listing['subcategory_path']]
+    del listing['buyer_id']
+    del listing['buyer_info']
 
     return {
         "ok": True,
         "listing_id": str(listing_id),
         "listing": listing,
     }
+
 
 # AUTHORIZED & ADMIN
 @router.put("/listings/reject-listing/{listing_id}")
@@ -217,4 +224,58 @@ def delete_listing(
         "ok": True,
         "listing_id": str(listing_id),
         "deleted": "Success" if del_count else "Failed",
+    }
+
+
+# AUTHORIZED
+@router.post("/listing/buy/{listing_id}")
+def buy_listing(
+    listing_id: str,
+    data: BuyListingRequest,
+    current_user: str = Depends(get_current_user_id),
+):
+    try:
+        listing_id = ObjectId(listing_id)
+        uid = ObjectId(current_user)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    now = dt.now(timezone.utc)
+
+    result = listings_collection.update_one(
+        {
+            "_id": listing_id,
+            "status": "active",
+            "expires_at": { "$gt": now },
+            "seller_id": { "$ne": uid }
+        },
+        {
+            "$set": {
+                "status": "sold",
+                "buyer_id": uid,
+                "buyer_info": data.model_dump(),
+                "sold_at": now,
+            }
+        }
+    )
+
+    if result.modified_count == 0:
+        listing = listings_collection.find_one(
+            { "_id": listing_id },
+            { "seller_id": 1, "status": 1, "expires_at": 1 }
+        )
+
+        if not listing:
+            raise HTTPException(404, "Listing not found")
+
+        if listing["seller_id"] == uid:
+            raise HTTPException(403, "You cannot buy your own listing")
+
+        raise HTTPException(409, "This listing is no longer available")
+
+    return {
+        "ok": True,
+        "status": "sold",
+        "listing_id": str(listing_id),
+        "buyer_id": current_user
     }
