@@ -50,11 +50,17 @@ export const useAuthStore = defineStore("authStore", () => {
 
             return data
         } catch (exc) {
-            error.value =
-                exc.response?.data?.detail ||
-                exc.response?.data?.message ||
-                'Registration failed'
-            throw exc
+            const detail = exc.response?.data?.detail;
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n");
+            } else if (typeof detail === "string") {
+                error.value = detail;
+            } else {
+                error.value = "Something went wrong.";
+            }
+
+            throw exc;
         } finally {
             loading.value = false
         }
@@ -86,11 +92,17 @@ export const useAuthStore = defineStore("authStore", () => {
 
             return userData
         } catch (exc) {
-            error.value =
-                err.response?.data?.detail ||
-                err.response?.data?.message ||
-                'Invalid email or password'
-            throw err;
+            const detail = exc.response?.data?.detail;
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n");
+            } else if (typeof detail === "string") {
+                error.value = detail;
+            } else {
+                error.value = "Something went wrong.";
+            }
+
+            throw exc;
         } finally {
             loading.value = false
         }
@@ -113,6 +125,6 @@ export const useAuthStore = defineStore("authStore", () => {
         isAuthenticated,
         register,
         login,
-        logout
+        logout,
     }
 })
