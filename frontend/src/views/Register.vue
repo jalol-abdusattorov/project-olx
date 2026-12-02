@@ -300,7 +300,7 @@ export default {
             handleSubmit,
             error,
             showPassword,
-            isSubmitting,
+            isSubmitting,   
         };
     }
 };

@@ -50,17 +50,7 @@ export const useAuthStore = defineStore("authStore", () => {
 
             return data
         } catch (exc) {
-            const detail = exc.response?.data?.detail;
-
-            if (Array.isArray(detail)) {
-                error.value = detail.map(err => err.msg).join("\n");
-            } else if (typeof detail === "string") {
-                error.value = detail;
-            } else {
-                error.value = "Something went wrong.";
-            }
-
-            throw exc;
+            
         } finally {
             loading.value = false
         }
