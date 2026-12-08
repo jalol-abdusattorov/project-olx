@@ -30,7 +30,7 @@ const router = createRouter({
             meta: { requiresAuth: true }
         },
         {
-            path: '/listings/',
+            path: '/listings',
             name: 'Listings',
             component: () => import('../views/Listings.vue'),
             meta: { requiresAuth: true },

@@ -33,9 +33,63 @@ export const useCategoriesStore = defineStore("useCategoriesStore", () => {
         }
     }
 
+    async function getAllGlobalCategories() {
+        loading.value = true
+        error.value = null
+
+        try {
+            const response = await api.get("/categories/only_global")
+            const data = response.data
+
+            return data
+        } catch (exc) {
+            const detail = exc.response?.data?.detail;
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n");
+            } else if (typeof detail === "string") {
+                error.value = detail;
+            } else {
+                error.value = "Something went wrong.";
+            }
+
+            throw exc;
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function globalCategoryDetails(globalCategory) {
+        loading.value = true
+        error.value = null
+
+        try {
+            const response = await api.get(`/category/details/${globalCategory}`)
+            const data = response.data
+
+            return data
+        } catch (exc) {
+            const detail = exc.response?.data?.detail;
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n");
+            } else if (typeof detail === "string") {
+                error.value = detail;
+            } else {
+                error.value = "Something went wrong.";
+            }
+
+            throw exc;
+        } finally {
+            loading.value = false
+        }
+    }
+
     return {
         loading,
         error,
         getAllCategories,
+        getAllGlobalCategories,
+        globalCategoryDetails,
     }
 })
