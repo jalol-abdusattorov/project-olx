@@ -2,11 +2,104 @@ from bson import ObjectId
 from fastapi import HTTPException
 from fastapi.security import HTTPBearer
 from datetime import datetime as dt, timezone
+import re
+import phonenumbers
 
-from mongodb import attributes_collection, filters_collection
+from mongodb import *
 
 
 swagger_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+
+def validate_user_registration(user):
+    # Username
+    username = user.username.strip().lower()
+
+    if not 3 <= len(username) <= 30:
+        raise HTTPException(
+            status_code=400,
+            detail="Username must be between 3 and 30 characters"
+        )
+
+    if not re.fullmatch(r"[a-z0-9_.]+", username):
+        raise HTTPException(
+            status_code=400,
+            detail="Username can only contain letters, numbers, dots and underscores"
+        )
+
+    if users_collection.find_one({"username": username}):
+        raise HTTPException(
+            status_code=409,
+            detail="Username is already taken"
+        )
+
+    # Email
+    email = user.email.strip().lower()
+
+    if users_collection.find_one({"email": email}):
+        raise HTTPException(
+            status_code=409,
+            detail="Email is already registered"
+        )
+
+    # Password
+    if len(user.password) < 5:
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least 5 characters"
+        )
+
+    if len(user.password) > 72:
+        raise HTTPException(
+            status_code=400,
+            detail="Password cannot exceed 72 characters"
+        )
+
+    # Full name
+    fullname = user.fullname.strip()
+
+    if not 2 <= len(fullname) <= 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Full name must be between 2 and 100 characters"
+        )
+
+    # Phone
+    try:
+        parsed_phone = phonenumbers.parse(user.phone, None)
+
+        if not phonenumbers.is_valid_number(parsed_phone):
+            raise ValueError()
+
+        phone = phonenumbers.format_number(
+            parsed_phone,
+            phonenumbers.PhoneNumberFormat.E164
+        )
+
+    except (phonenumbers.NumberParseException, ValueError):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid phone number"
+        )
+
+    # About
+    about = user.about.strip() if user.about else None
+
+    if about and len(about) > 500:
+        raise HTTPException(
+            status_code=400,
+            detail="About cannot exceed 500 characters"
+        )
+
+    # Normalize values
+    user.username = username
+    user.email = email
+    user.fullname = fullname
+    user.phone = phone
+    user.about = about
+
+    return user
 
 def serialize_listings(listings: list):
     for listing in listings:

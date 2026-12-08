@@ -22,6 +22,10 @@ def serialize(children: list):
 
     return children
 
+def serializeGlobalCategory(category: dict) -> dict:
+    category['_id'] = str(category["_id"])
+    return category
+
 
 # AUTHORIZED & ADMIN
 @router.post('/category/global')
@@ -43,6 +47,37 @@ def create_global_category(
     return {
         "ok": True,
         "category_id": str(category_id)
+    }
+
+
+# AUTHORIZED
+@router.get('/category/details/{category_id}')
+def global_category_details(
+    category_id: str,
+    current_user: str = Depends(get_current_user_id),
+):
+    try:
+        cid = ObjectId(category_id)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    # DETAILS
+    category = categories_collection.find_one({ "_id": cid })
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+
+    # CHILDREN
+    children = list(subcategories_collection.find({ "parent_id": cid }))
+    if children:
+        serialized_children = serialize(children)
+    
+    path = [{"_id": str(category['_id']), "name": category['name']}]
+
+    return {
+        "ok": True,
+        "category": serializeGlobalCategory(category),
+        "children": serialized_children,
+        "path": path
     }
 
 
@@ -129,6 +164,7 @@ def get_all_categories(
         }
 
     categories_id = [i['_id'] for i in categories]
+    global_categories = {str(i['_id']): serializeGlobalCategory(i) for i in categories}
 
     #  category_id: children
     category_map = {}
@@ -139,5 +175,18 @@ def get_all_categories(
 
     return {
         "ok": True,
-        "categories": category_map   
+        "categories": category_map,
+        "global_categories": global_categories,
+    }
+
+
+# AUTHORIZED
+@router.get("/categories/only_global")
+def globalCategories(
+    current_user: str = Depends(get_current_user_id)
+):
+    global_categories = categories_collection.find()
+    return {
+        "ok": True,
+        "categories": [serializeGlobalCategory(i) for i in global_categories]
     }

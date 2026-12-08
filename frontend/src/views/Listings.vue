@@ -1,11 +1,17 @@
 <template>
     <div class="listings-page">
         <div class="page-container">
-            <div class="page-header">
-                <h1>Listings view</h1>
-            </div>
+            <header class="page-header">
+                <div>
+                    <h1>Listings view</h1>
+                    <p class="page-subtitle">Browse categories, subcategories, and active listings</p>
+                </div>
+                <span v-if="total !== null" class="total-pill">
+                    {{ total }} listings
+                </span>
+            </header>
 
-            <div class="category-section">
+            <section class="category-section" aria-label="Category filters">
                 <div class="category-selectors">
                     <div class="select-group">
                         <label for="global-category-select">Global categories:</label>
@@ -51,10 +57,10 @@
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
             <!-- PATH BUILDER -->
-            <div v-if="builtPath.length" class="path-builder" aria-label="Category path">
+            <nav v-if="builtPath.length" class="path-builder" aria-label="Category path">
                 <template v-for="(node, index) in builtPath" :key="node._id || node.name">
                     <button
                         type="button"
@@ -76,21 +82,45 @@
                         /
                     </span>
                 </template>
+            </nav>
+
+            <!-- PAGINATION & META BAR -->
+            <div class="toolbar-card">
+                <div class="meta-stats">
+                    <span class="meta-chip">Limit: <strong>{{ limit }}</strong></span>
+                    <span class="meta-chip">Skip: <strong>{{ skip }}</strong></span>
+                </div>
+
+                <div class="pagination-controls">
+                    <button
+                        type="button"
+                        class="page-btn"
+                        :disabled="page <= 1"
+                        @click="prevPage"
+                    >
+                        Previous Page
+                    </button>
+                    <label for="page" class="page-indicator">Page {{ page }}</label>
+                    <button
+                        type="button"
+                        class="page-btn page-btn--primary"
+                        :disabled="page >= 25 || total < 50"
+                        @click="nextPage"
+                    >
+                        next Page
+                    </button>
+                </div>
             </div>
 
-            <div>
-                <p>Limit: {{ limit }}</p>
-                <p>Skip: {{ skip }}</p>
-                <label for="page">{{ page }}</label> |
-                <button :disabled="page <= 1" @click="prevPage">Previous Page</button>
-                <button :disabled="page >= 25 || total < 50" @click="nextPage">next Page</button>
-            </div>
+            <!-- LISTINGS SECTION -->
+            <section class="listings-section" aria-label="Listings results">
+                <div class="listings-header">
+                    <h2>LISTINGS</h2>
+                    <span class="listings-total">{{ total ?? 0 }}</span>
+                </div>
 
-            <hr>
-
-            <h1>LISTINGS</h1>
-            <p>{{ total }}</p>
-            <p>{{ listings }}</p>
+                <ListingsComponent :listings="listings" @select="handleListingSelect" />
+            </section>
         </div>
     </div>
 </template>
@@ -101,8 +131,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSubcategoriesStore } from '../stores/subcategoiresStore'
 import { useCategoriesStore } from '../stores/categoriesStore'
 import { useListingsStore } from '../stores/listingsStore'
+import ListingsComponent from '../components/ListingsComponent.vue'
 
 export default {
+    components: { ListingsComponent },
     setup() {
         const listingsStore = useListingsStore()
         const categoriesStore = useCategoriesStore()
@@ -148,7 +180,6 @@ export default {
             if (!isGlobalCategory.value) loadListings(subcategoryId.value)
         }
 
-        
         // INTERACTABLE PATH
         const handlePathNodeClick = (node) => {
             if (!node?._id) return
@@ -224,7 +255,7 @@ export default {
                 const data = await listingsStore.fetchListingsGC(globalCategory, limit.value, skip.value)
 
                 if (!data?.ok) return
-                
+
                 listings.value = data.listings
                 total.value = data.total
             } catch (exc) {
@@ -265,45 +296,44 @@ export default {
             })
         }
 
-
         const loadPageData = () => {
-            subcategoryId.value = route.query.subcategory_id || null;
-            globalCategory.value = route.query.global_category_id || null;
+            subcategoryId.value = route.query.subcategory_id || null
+            globalCategory.value = route.query.global_category_id || null
 
-            subcategory.value = null;
-            globalCategoryDetails.value = null;
-            currentGlobalCategoryId.value = null;
+            subcategory.value = null
+            globalCategoryDetails.value = null
+            currentGlobalCategoryId.value = null
             selectedSubcategoryId.value = ''
 
-            children.value = [];
-            path.value = [];
-            listings.value = [];
-            total.value = null;
+            children.value = []
+            path.value = []
+            listings.value = []
+            total.value = null
 
             // IF GLOBAL CATEGORY
             if (subcategoryId.value === null && !!globalCategory.value) {
-                fetchGlobalDetails(globalCategory.value);
-                loadListingsGC(globalCategory.value);
+                fetchGlobalDetails(globalCategory.value)
+                loadListingsGC(globalCategory.value)
                 isGlobalCategory.value = true
                 // IF SUBCATEGORY
             } else if (!!subcategoryId.value && globalCategory.value === null) {
-                fetchSubcategoryDetails(subcategoryId.value);
-                loadListings(subcategoryId.value);
+                fetchSubcategoryDetails(subcategoryId.value)
+                loadListings(subcategoryId.value)
                 isGlobalCategory.value = false
             }
-            };
+        }
 
         watch(
             () => route.query,
             () => {
-                loadPageData();
+                loadPageData()
             },
             { immediate: true }
-        );
+        )
 
         onMounted(() => {
-            fetchGlobalCategories();
-        });
+            fetchGlobalCategories()
+        })
 
         return {
             globalCategories,
@@ -329,82 +359,67 @@ export default {
 </script>
 
 <style scoped>
-* {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
 }
 
 .listings-page {
     min-height: 100vh;
-    background: #f7f8fa;
-    padding: 40px 24px;
-    color: #202938;
+    background: #f4f6f9;
+    padding: 36px 24px 56px;
+    color: #1e293b;
 }
 
 .page-container {
-    max-width: 1150px;
+    max-width: 1120px;
     margin: 0 auto;
 }
 
-/* PATH BUILDER */
-
-.path-builder {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 14px 18px;
-    background: #ffffff;
-    border: 1px solid #e9edf2;
-    border-radius: 12px;
-    margin-bottom: 22px;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.path-node--global {
-    color: #1d4ed8; /* deep blue */
-    font-weight: 700;
-}
-
-.path-node--subcategory {
-    color: #38bdf8; /* light blue */
-}
-
-.path-separator {
-    color: #94a3b8;
-    font-weight: 500;
-    user-select: none;
-}
-
 /* HEADER */
-
 .page-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 32px;
+    gap: 16px;
+    margin-bottom: 24px;
 }
 
 .page-header h1 {
     font-size: 28px;
-    font-weight: 750;
+    font-weight: 800;
     margin: 0;
-    letter-spacing: -0.7px;
+    letter-spacing: -0.02em;
+    color: #0f172a;
 }
 
-/* SECTIONS */
+.page-subtitle {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: #64748b;
+}
 
-.category-section,
-.details-section,
-.listings-section {
+.total-pill {
     background: #ffffff;
-    border: 1px solid #e9edf2;
-    border-radius: 12px;
-    padding: 25px;
-    margin-bottom: 22px;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
 }
 
 /* CATEGORY SELECTORS */
+.category-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
 
 .category-selectors {
     display: grid;
@@ -415,13 +430,13 @@ export default {
 .select-group {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 8px;
 }
 
 .select-group label {
     font-size: 13px;
     font-weight: 650;
-    color: #566174;
+    color: #475569;
 }
 
 .select-wrapper {
@@ -433,19 +448,19 @@ export default {
     height: 46px;
     appearance: none;
     background: #ffffff;
-    border: 1px solid #e1e6ed;
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
     padding: 0 42px 0 13px;
     font-size: 14px;
-    color: #283446;
+    color: #1e293b;
     outline: none;
     cursor: pointer;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .select-wrapper select:focus {
-    border-color: #4779e8;
-    box-shadow: 0 0 0 3px rgba(71, 121, 232, 0.1);
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .select-arrow {
@@ -454,21 +469,208 @@ export default {
     top: 50%;
     transform: translateY(-55%);
     font-size: 19px;
-    color: #8993a2;
+    color: #64748b;
     pointer-events: none;
+}
+
+/* PATH BUILDER */
+.path-builder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.path-node {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.path-node--global {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e3a8a; /* deep blue */
+    font-weight: 700;
+}
+
+.path-node--global:hover:not(:disabled) {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    transform: translateY(-1px);
+}
+
+.path-node--subcategory {
+    background: #f0f9ff;
+    border-color: #bae6fd;
+    color: #0284c7; /* light blue */
+    font-weight: 600;
+}
+
+.path-node--subcategory:hover:not(:disabled) {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    transform: translateY(-1px);
+}
+
+.path-node--current {
+    cursor: default;
+    opacity: 0.9;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.path-node:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.path-separator {
+    color: #94a3b8;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 0 2px;
+    user-select: none;
+}
+
+/* TOOLBAR & PAGINATION */
+.toolbar-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.meta-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.meta-chip {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 8px;
+}
+
+.meta-chip strong {
+    color: #0f172a;
+}
+
+.pagination-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.page-indicator {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    padding: 0 4px;
+}
+
+.page-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.page-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.page-btn--primary {
+    background: #1e3a8a;
+    border-color: #1e3a8a;
+    color: #ffffff;
+}
+
+.page-btn--primary:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+.page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* LISTINGS SECTION */
+.listings-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.listings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.listings-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #0f172a;
+}
+
+.listings-total {
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
 }
 
 @media (max-width: 750px) {
     .listings-page {
-        padding: 25px 15px;
+        padding: 24px 14px 40px;
     }
 
     .category-selectors {
         grid-template-columns: 1fr;
     }
 
-    .category-section {
-        padding: 19px;
+    .category-section,
+    .listings-section {
+        padding: 16px;
     }
 }
 </style>

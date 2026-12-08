@@ -67,14 +67,15 @@ def create_special_filter(
 # AUTHORIZED
 @router.get("/filters")
 def get_filters(
-    active_only: bool,
+    active_only: bool = True,
     subcategory_id: str | None = None,
     current_user: str = Depends(get_current_user_id)
 ):
-    try:
-        subcategory_id = ObjectId(subcategory_id)
-    except bson.errors.InvalidId:
-        raise invalid_id_exception
+    if subcategory_id:
+        try:
+            subcategory_id = ObjectId(subcategory_id)
+        except bson.errors.InvalidId:
+            raise invalid_id_exception
 
     if active_only:
         global_query = {

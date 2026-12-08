@@ -5,6 +5,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 import random
 
+from auth.services.auth_service import get_current_user_id
 from mongodb import *
 from models import SubcategoryRequest
 from routes.route_utils import swagger_bearer_scheme
@@ -14,6 +15,13 @@ router = APIRouter()
 invalid_id_exception = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid ID format")
 permission_denied_exception = HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")
 
+
+def serialize(subcategory: dict):
+    subcategory['_id'] = str(subcategory['_id'])
+    subcategory['parent_id'] = str(subcategory['parent_id'])
+    subcategory['absolute_parent_id'] = str(subcategory['absolute_parent_id'])
+
+    return subcategory
 
 # AUTHORIZED & ADMIN
 @router.post('/subcategory')
@@ -83,6 +91,63 @@ def create_subcategory(
     }
 
 
+# AUTHORIZED
+@router.get('/subcategory/{subcategory_id}')
+def getSubcategoryDetails(
+    subcategory_id: str,
+    current_user: str = Depends(get_current_user_id)
+):
+    try:
+        sid = ObjectId(subcategory_id)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    # SUBCATEGORY
+    subcategory = subcategories_collection.find_one({ "_id": sid })
+    if not subcategory:
+        raise HTTPException(status_code=404, detail="Subcategory not found")
+
+
+    # CHILDREN
+    children = subcategories_collection.find({ "parent_id": sid })
+    if children:
+        serialized_children = [serialize(child) for child in children]
+
+
+    # PATH
+    path = []
+    current = subcategory
+
+    while current:
+        path.append({
+            "_id": str(current['_id']),
+            "name": current['name'],
+            "level": current['level']
+        })
+
+        if current['level'] == 1:
+            global_category = categories_collection.find_one({ "_id": current['parent_id'] })
+            if global_category:
+                path.append({
+                    "_id": str(global_category['_id']),
+                    "name": global_category['name']
+                })
+
+            break
+
+        current = subcategories_collection.find_one({ "_id": current['parent_id'] })
+
+    path.reverse()
+
+
+    return {
+        "ok": True,
+        "subcategory": serialize(subcategory),
+        "children": serialized_children,
+        "path": path
+    }
+
+
 # AUTHORIZED & ADMIN
 @router.put('/subcategory/rename/{subcategory_id}')
 def rename_subcategory(
@@ -135,9 +200,15 @@ def move_subcategory(
     if not request.state.admin:
         raise permission_denied_exception
 
+    try:
+        sid = ObjectId(subcategory_id)
+        npid = ObjectId(new_parent_id)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
     # Get the subcategory being moved
     subcategory = subcategories_collection.find_one({
-        "_id": ObjectId(subcategory_id)
+        "_id": sid
     })
 
     if not subcategory:
@@ -145,9 +216,9 @@ def move_subcategory(
 
     # Get the new parent
     new_parent = categories_collection.find_one({
-        "_id": ObjectId(new_parent_id)
+        "_id": npid
     }) or subcategories_collection.find_one({
-        "_id": ObjectId(new_parent_id)
+        "_id": npid
     })
 
     if not new_parent:

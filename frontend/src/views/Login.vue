@@ -1,38 +1,55 @@
 <template>
     <main class="page">
-        <h1>Login</h1>
+        <div class="card">
+            <h1>Login</h1>
+            <p class="subtitle">Sign in to your account to continue.</p>
 
-        <form @submit.prevent="handleSubmit">
-            <div>
-                <label for="email">Email</label>
-                <input
-                    id="email"
-                    v-model="email"
-                    type="email"
-                    required
-                />
-            </div>
+            <form @submit.prevent="handleSubmit">
+                <div class="field">
+                    <label for="email">Email</label>
+                    <input
+                        id="email"
+                        v-model="email"
+                        type="email"
+                        placeholder="you@example.com"
+                        required
+                    />
+                </div>
 
-            <div>
-                <label for="password">Password</label>
-                <input
-                    id="password"
-                    v-model="password"
-                    :type="showPassword ? 'text' : 'password'"
-                    required
-                />
-            </div>
+                <div class="field">
+                    <div class="label-row">
+                        <label for="password">Password</label>
+                        <button
+                            type="button"
+                            class="toggle-btn"
+                            @click="togglePassword"
+                        >
+                            {{ showPassword ? 'Hide' : 'Show' }}
+                        </button>
+                    </div>
+                    <input
+                        id="password"
+                        v-model="password"
+                        :type="showPassword ? 'text' : 'password'"
+                        placeholder="••••••••"
+                        required
+                    />
+                </div>
 
-            <button type="button" @click="togglePassword">
-                {{ showPassword ? 'Hide password' : 'Show password' }}
-            </button>
+                <button type="submit" class="submit-btn" :disabled="loading">
+                    {{ loading ? 'Logging in...' : 'Login' }}
+                </button>
+            </form>
 
-            <button type="submit" :disabled="loading">
-                {{ loading ? 'Logging in...' : 'Login' }}
-            </button>
-        </form>
+            <p v-if="error" class="error">{{ error }}</p>
 
-        <p v-if="error" class="error">{{ error }}</p>
+            <p class="register-prompt">
+                Don't have an account?
+                <router-link :to="{ name: 'Register' }" class="register-link">
+                    Register
+                </router-link>
+            </p>
+        </div>
     </main>
 </template>
 
@@ -105,37 +122,140 @@ export default {
 
 <style scoped>
 .page {
-    padding: 20px;
+    min-height: 75vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: transparent;
+}
+
+.card {
+    width: 100%;
+    max-width: 380px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.subtitle {
+    margin: 0 0 20px;
+    font-size: 13px;
+    color: #64748b;
 }
 
 form {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-width: 400px;
+    gap: 14px;
 }
 
-form div {
+.field {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
 }
 
-input {
-    padding: 8px;
+.label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 }
 
-button {
-    padding: 10px;
+label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.toggle-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2563eb;
     cursor: pointer;
 }
 
-button:disabled {
+.toggle-btn:hover {
+    text-decoration: underline;
+}
+
+input {
+    padding: 9px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #0f172a;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.submit-btn {
+    margin-top: 4px;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.submit-btn:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+.submit-btn:disabled {
+    opacity: 0.6;
     cursor: not-allowed;
 }
 
 .error {
-    color: red;
+    margin: 14px 0 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    font-size: 13px;
     white-space: pre-line;
+}
+
+.register-prompt {
+    margin: 18px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid #f1f5f9;
+    font-size: 13px;
+    color: #64748b;
+    text-align: center;
+}
+
+.register-link {
+    color: #2563eb;
+    font-weight: 600;
+    text-decoration: none;
+    margin-left: 4px;
+}
+
+.register-link:hover {
+    text-decoration: underline;
 }
 </style>

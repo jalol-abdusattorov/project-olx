@@ -1,7 +1,7 @@
 from typing import Any, Literal
 from bson import ObjectId
 import bson
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, EmailStr, model_validator
 from pydantic_extra_types.country import CountryAlpha3
 from mongodb import *
 import geonamescache
@@ -9,10 +9,9 @@ import geonamescache
 
 class UserRequest(BaseModel):
     username: str
-    email: str = 'user@example.com'
+    email: EmailStr
     password: str = Field(..., min_length=5, max_length=72)
 
-    # Profile
     fullname: str
     phone: str
     about: str | None = None
@@ -24,8 +23,11 @@ class UserRequest(BaseModel):
         self.username = self.username.strip()
         self.fullname = self.fullname.strip()
         self.phone = self.phone.strip()
-        self.about = self.about.strip()
-        
+        self.email = str(self.email).strip().lower()
+
+        if self.about is not None:
+            self.about = self.about.strip()
+
         return self
 
 class SubcategoryRequest(BaseModel):
@@ -61,7 +63,9 @@ class Location(BaseModel):
         )
 
         if not match_found:
-            raise ValueError(f"The city '{self.city}' was not found in country code '{self.country}'.")
+            raise ValueError(
+                f"City '{self.city}' doesn't exist in {self.country}."
+            )
         
         return self
 

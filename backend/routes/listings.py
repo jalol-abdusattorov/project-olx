@@ -122,11 +122,48 @@ def get_listings(
     )
 
     listings = list(cursor)
+    total = listings_collection.count_documents(query)
 
     return {
         "ok": True,
-        "count": len(listings),
+        "total": total,
         "listings": serialize_listings(listings)
+    }
+
+
+# AUTHORIZED
+@router.get("/listings/global_category/all")
+def listings_from_global_category(
+    global_category: str,
+    limit: int = Query(20, ge=1, le=100),
+    skip: int = Query(0, ge=0),
+    current_user: str = Depends(get_current_user_id)
+):
+    try:
+        gc_id = ObjectId(global_category)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    query = {
+        "category": gc_id,
+        "status": "active",
+        "expires_at": { "$gt": dt.now(timezone.utc) }
+    }
+
+    cursor = (
+        listings_collection.find(query)
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(limit)
+    )
+
+    listings = list(cursor)
+    total = listings_collection.count_documents(query)
+
+    return {
+        "ok": True,
+        "listings": serialize_listings(listings),
+        "total": total,
     }
 
 

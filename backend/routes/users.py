@@ -3,12 +3,13 @@ from typing import Annotated
 from bson import ObjectId
 import bson
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pymongo.errors import DuplicateKeyError
 
 from auth.models.token import Token
 from models import UserEditRequest, UserRequest
 from mongodb import *
 from auth.utils.auth_utils import get_password_hash
-from routes.route_utils import swagger_bearer_scheme
+from routes.route_utils import swagger_bearer_scheme, validate_user_registration
 from auth.services.auth_service import create_access_token, get_current_user_id
 
 
@@ -22,43 +23,44 @@ permission_denied_exception = HTTPException(status_code=status.HTTP_403_FORBIDDE
 def create_user(
     user: UserRequest
 ):
-    if len(user.password) > 72: raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="password length should be less than 72 characters")
-
-    is_unique_email = users_collection.find_one({ 'email': user.email })
-    if is_unique_email:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Email is used")
-
+    user = validate_user_registration(user)
 
     new_user = {
-        'username': user.username,
-        'email': user.email,
-        'password_hash': get_password_hash(user.password),
+        "username": user.username,
+        "email": user.email,
+        "password_hash": get_password_hash(user.password),
 
-        'profile': {
-            'fullname': user.fullname,
-            'phone': user.phone,
-            'about': user.about,
+        "profile": {
+            "fullname": user.fullname,
+            "phone": user.phone,
+            "about": user.about,
         },
 
-        'location': {
-            'country': user.location.country,
-            'city': user.location.city,
-            'district': user.location.district,
+        "location": {
+            "country": user.location.country,
+            "city": user.location.city,
+            "district": user.location.district,
         },
-        'role': 'user',
-        'created_at': dt.now(timezone.utc)
+
+        "role": "user",
+        "created_at": dt.now(timezone.utc)
     }
 
-    user_id = users_collection.insert_one(new_user).inserted_id
+    try:
+        user_id = users_collection.insert_one(new_user).inserted_id
+    except DuplicateKeyError:
+        raise HTTPException(
+            status_code=409,
+            detail="Username or email is already taken"
+        )
 
-    
     access_token_expires = timedelta(minutes=1440)
     access_token = create_access_token(
         data={'sub': str(user_id), 'email': new_user['email']},
         expires_delta=access_token_expires
     )
 
-    return {"user-id": str(user_id), "token": Token(access_token=access_token, token_type='bearer')}
+    return {"user_id": str(user_id), 'token': Token(access_token=access_token, token_type='bearer')}
 
 
 # AUTHORIZED
@@ -129,10 +131,6 @@ def delete_user_account(
 
     if not request.state.admin:
         raise permission_denied_exception
-
-    # deleted_user = users_collection.find_one_and_delete({ "_id": uid })
-    # if not deleted_user:
-    #     raise HTTPException(status_code=404, detail="User not found")
 
     if delete_listings:
         deleted_count = listings_collection.delete_many({ "seller_id": uid }).deleted_count
