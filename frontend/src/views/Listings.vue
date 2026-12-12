@@ -1,20 +1,26 @@
 <template>
     <div class="listings-page">
         <div class="page-container">
+
+            <!-- PAGE HEADER -->
             <header class="page-header">
                 <div>
                     <h1>Listings view</h1>
-                    <p class="page-subtitle">Browse categories, subcategories, and active listings</p>
+                    <p class="page-subtitle">
+                        Browse categories, subcategories, and active listings
+                    </p>
                 </div>
-                <span v-if="total !== null" class="total-pill">
-                    {{ total }} listings
-                </span>
             </header>
 
+            <!-- CATEGORY SELECTORS -->
             <section class="category-section" aria-label="Category filters">
                 <div class="category-selectors">
+
                     <div class="select-group">
-                        <label for="global-category-select">Global categories:</label>
+                        <label for="global-category-select">
+                            Global categories:
+                        </label>
+
                         <div class="select-wrapper">
                             <select
                                 id="global-category-select"
@@ -22,7 +28,10 @@
                                 @change="handleGlobalCategoryChange"
                                 v-model="currentGlobalCategoryId"
                             >
-                                <option value="" disabled>-- Select a category --</option>
+                                <option value="" disabled>
+                                    -- Select a category --
+                                </option>
+
                                 <option
                                     v-for="globalCategory in globalCategories"
                                     :key="globalCategory._id"
@@ -31,12 +40,16 @@
                                     {{ globalCategory.name }}
                                 </option>
                             </select>
+
                             <span class="select-arrow">⌄</span>
                         </div>
                     </div>
 
                     <div class="select-group">
-                        <label for="subcategory-select">Subcategories:</label>
+                        <label for="subcategory-select">
+                            Subcategories:
+                        </label>
+
                         <div class="select-wrapper">
                             <select
                                 id="subcategory-select"
@@ -44,7 +57,10 @@
                                 v-model="selectedSubcategoryId"
                                 @change="handleSubcategoryChange"
                             >
-                                <option value="" disabled>-- Select a subcategory --</option>
+                                <option value="" disabled>
+                                    -- Select a subcategory --
+                                </option>
+
                                 <option
                                     v-for="child in children"
                                     :key="child._id"
@@ -53,26 +69,40 @@
                                     {{ child.name }}
                                 </option>
                             </select>
+
                             <span class="select-arrow">⌄</span>
                         </div>
                     </div>
+
                 </div>
             </section>
 
             <!-- PATH BUILDER -->
-            <nav v-if="builtPath.length" class="path-builder" aria-label="Category path">
-                <template v-for="(node, index) in builtPath" :key="node._id || node.name">
+            <nav
+                v-if="builtPath.length"
+                class="path-builder"
+                aria-label="Category path"
+            >
+                <template
+                    v-for="(node, index) in builtPath"
+                    :key="node._id || node.name"
+                >
                     <button
                         type="button"
                         class="path-node"
-                        :class="{ 'path-node--current': index === builtPath.length - 1 }"
+                        :class="{
+                            'path-node--current': index === builtPath.length - 1
+                        }"
                         :disabled="index === builtPath.length - 1"
                         @click="handlePathNodeClick(node)"
                     >
                         {{ node.name }}
                     </button>
 
-                    <span v-if="index < builtPath.length - 1" class="path-separator">
+                    <span
+                        v-if="index < builtPath.length - 1"
+                        class="path-separator"
+                    >
                         /
                     </span>
                 </template>
@@ -80,22 +110,32 @@
 
             <!-- FILTERS SECTION -->
             <section
-                v-if="filtersStore.globalFilters.length || filtersStore.specialFilters.length"
+                v-if="
+                    filtersStore.globalFilters.length ||
+                    filtersStore.specialFilters.length
+                "
                 class="filters-section"
             >
+
                 <div class="filters-header">
                     <div>
                         <h2>Filters</h2>
                         <p>Customize your search results.</p>
                     </div>
 
-                    <button type="button" @click="resetFilters">
+                    <button
+                        type="button"
+                        @click="resetFilters"
+                    >
                         Clear filters
                     </button>
                 </div>
 
                 <!-- GLOBAL FILTERS -->
-                <div v-if="filtersStore.globalFilters.length" class="filter-group">
+                <div
+                    v-if="filtersStore.globalFilters.length"
+                    class="filter-group"
+                >
                     <h3>General filters</h3>
 
                     <div
@@ -103,7 +143,9 @@
                         :key="filter._id"
                         class="filter-item"
                     >
-                        <label class="filter-label">{{ filter.label }}</label>
+                        <label class="filter-label">
+                            {{ filter.label }}
+                        </label>
 
                         <!-- SELECT -->
                         <select
@@ -123,7 +165,9 @@
 
                         <!-- MULTISELECT -->
                         <div
-                            v-else-if="['multiselect', 'multi_select'].includes(filter.type)"
+                            v-else-if="
+                                ['multiselect', 'multi_select'].includes(filter.type)
+                            "
                             class="checkbox-options"
                         >
                             <label
@@ -135,15 +179,19 @@
                                     :value="option"
                                     v-model="filters[filter.key]"
                                 >
+
                                 {{ option }}
                             </label>
                         </div>
 
                         <!-- RANGE -->
-                        <div v-else-if="filter.type === 'range'" class="range-inputs">
+                        <div
+                            v-else-if="filter.type === 'range'"
+                            class="range-inputs"
+                        >
                             <input
-                                type="number"
                                 v-if="filters[filter.key]"
+                                type="number"
                                 v-model.number="filters[filter.key].min"
                                 :placeholder="`Min ${filter.label}`"
                                 :min="filter.min"
@@ -151,8 +199,8 @@
                             >
 
                             <input
-                                type="number"
                                 v-if="filters[filter.key]"
+                                type="number"
                                 v-model.number="filters[filter.key].max"
                                 :placeholder="`Max ${filter.label}`"
                                 :min="filter.min"
@@ -191,7 +239,10 @@
                 </div>
 
                 <!-- SPECIAL FILTERS -->
-                <div v-if="filtersStore.specialFilters.length" class="filter-group">
+                <div
+                    v-if="filtersStore.specialFilters.length"
+                    class="filter-group"
+                >
                     <h3>Category-specific filters</h3>
 
                     <div
@@ -199,8 +250,11 @@
                         :key="filter._id"
                         class="filter-item"
                     >
-                        <label class="filter-label">{{ filter.label }}</label>
+                        <label class="filter-label">
+                            {{ filter.label }}
+                        </label>
 
+                        <!-- SELECT -->
                         <select
                             v-if="filter.type === 'select'"
                             v-model="filters[filter.key]"
@@ -216,8 +270,11 @@
                             </option>
                         </select>
 
+                        <!-- MULTISELECT -->
                         <div
-                            v-else-if="['multiselect', 'multi_select'].includes(filter.type)"
+                            v-else-if="
+                                ['multiselect', 'multi_select'].includes(filter.type)
+                            "
                             class="checkbox-options"
                         >
                             <label
@@ -229,12 +286,18 @@
                                     :value="option"
                                     v-model="filters[filter.key]"
                                 >
+
                                 {{ option }}
                             </label>
                         </div>
 
-                        <div v-else-if="filter.type === 'range'" class="range-inputs">
+                        <!-- RANGE -->
+                        <div
+                            v-else-if="filter.type === 'range'"
+                            class="range-inputs"
+                        >
                             <input
+                                v-if="filters[filter.key]"
                                 type="number"
                                 v-model.number="filters[filter.key].min"
                                 :placeholder="`Min ${filter.label}`"
@@ -243,6 +306,7 @@
                             >
 
                             <input
+                                v-if="filters[filter.key]"
                                 type="number"
                                 v-model.number="filters[filter.key].max"
                                 :placeholder="`Max ${filter.label}`"
@@ -251,6 +315,7 @@
                             >
                         </div>
 
+                        <!-- NUMBER -->
                         <input
                             v-else-if="filter.type === 'number'"
                             type="number"
@@ -260,6 +325,7 @@
                             :placeholder="`Enter ${filter.label}`"
                         >
 
+                        <!-- BOOLEAN -->
                         <select
                             v-else-if="filter.type === 'boolean'"
                             v-model="filters[filter.key]"
@@ -269,6 +335,7 @@
                             <option :value="false">No</option>
                         </select>
 
+                        <!-- TEXT -->
                         <input
                             v-else-if="filter.type === 'text'"
                             type="text"
@@ -278,6 +345,7 @@
                     </div>
                 </div>
 
+                <!-- APPLY FILTERS -->
                 <button
                     type="button"
                     class="apply-filters-btn"
@@ -285,48 +353,65 @@
                 >
                     Apply filters
                 </button>
+
             </section>
 
-            <!-- PAGINATION & META BAR -->
-            <div class="toolbar-card">
-                <div class="meta-stats">
-                    <span class="meta-chip">Limit: <strong>{{ limit }}</strong></span>
-                    <span class="meta-chip">Skip: <strong>{{ skip }}</strong></span>
-                </div>
+            <!-- LISTINGS SECTION + PAGINATION -->
+            <section
+                class="listings-section"
+                aria-label="Listings results"
+            >
 
-                <div class="pagination-controls">
-                    <button
-                        type="button"
-                        class="page-btn"
-                        :disabled="page <= 1"
-                        @click="prevPage"
-                    >
-                        Previous Page
-                    </button>
-                    <label for="page" class="page-indicator">Page {{ page }}</label>
-                    <button
-                        type="button"
-                        class="page-btn page-btn--primary"
-                        :disabled="page >= 25 || total < 50"
-                        @click="nextPage"
-                    >
-                        next Page
-                    </button>
-                </div>
-            </div>
-
-            <!-- LISTINGS SECTION -->
-            <section class="listings-section" aria-label="Listings results">
+                <!-- LISTINGS HEADER -->
                 <div class="listings-header">
+
                     <h2>LISTINGS</h2>
-                    <span class="listings-total">{{ total ?? 0 }}</span>
+
+                    <div class="listings-header-right">
+
+                        <!-- LISTING COUNT -->
+                        <span class="listings-total">
+                            {{ total ?? 0 }}
+                        </span>
+
+                        <!-- PAGINATION -->
+                        <div class="pagination-controls">
+
+                            <button
+                                type="button"
+                                class="page-btn"
+                                :disabled="page <= 1"
+                                @click="prevPage"
+                            >
+                                Previous Page
+                            </button>
+
+                            <span class="page-indicator">
+                                Page {{ page }}
+                            </span>
+
+                            <button
+                                type="button"
+                                class="page-btn page-btn--primary"
+                                :disabled="page >= 25 || total < 50"
+                                @click="nextPage"
+                            >
+                                Next Page
+                            </button>
+
+                        </div>
+                    </div>
                 </div>
 
+                <!-- LISTINGS -->
                 <ListingsComponent :listings="listings" />
+
             </section>
+
         </div>
     </div>
 </template>
+
 
 <script>
 import { onMounted, ref, computed, watch } from 'vue'
@@ -540,12 +625,18 @@ export default {
         }
         const loadListingsGC = async (globalCategory) => {
             try {
-                const data = await listingsStore.fetchListingsGC(globalCategory, limit.value, skip.value)
+                const data = await listingsStore.fetchListingsGC(
+                    globalCategory,
+                    getActiveFilters(),
+                    limit.value,
+                    skip.value
+                )
 
                 if (!data?.ok) return
 
                 listings.value = data.listings
                 total.value = data.total
+
             } catch (exc) {
                 console.error(exc)
             }
@@ -670,6 +761,7 @@ export default {
     box-sizing: border-box;
 }
 
+/* PAGE */
 .listings-page {
     min-height: 100vh;
     background: #f4f6f9;
@@ -703,17 +795,6 @@ export default {
     margin: 6px 0 0;
     font-size: 14px;
     color: #64748b;
-}
-
-.total-pill {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    color: #334155;
-    font-size: 13px;
-    font-weight: 700;
-    padding: 7px 14px;
-    border-radius: 999px;
-    white-space: nowrap;
 }
 
 /* CATEGORY SELECTORS */
@@ -778,6 +859,40 @@ export default {
     pointer-events: none;
 }
 
+/* PATH */
+.path-builder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 20px;
+    font-size: 14px;
+}
+
+.path-node {
+    padding: 0;
+    border: none;
+    background: none;
+    color: #64748b;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.path-node:hover:not(:disabled) {
+    color: #2563eb;
+    text-decoration: underline;
+}
+
+.path-node--current {
+    color: #1e293b;
+    font-weight: 600;
+    cursor: default;
+}
+
+.path-separator {
+    color: #a0a8b5;
+}
+
 /* FILTERS SECTION */
 .filters-section {
     background: #ffffff;
@@ -827,27 +942,20 @@ export default {
 
 /* FILTER GROUPS */
 .filter-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 20px;
+    row-gap: 15px;
     border-top: 1px solid #edf0f4;
     padding: 17px 0 5px;
 }
 
 .filter-group h3 {
-    margin: 0 0 15px;
+    grid-column: 1 / -1;
+    margin: 0 0 0;
     font-size: 13px;
     font-weight: 700;
     color: #475569;
-}
-
-/* FILTER GRID */
-.filter-group {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 20px;
-    row-gap: 15px;
-}
-
-.filter-group h3 {
-    grid-column: 1 / -1;
 }
 
 .filter-item {
@@ -863,7 +971,7 @@ export default {
     color: #334155;
 }
 
-/* INPUTS */
+/* FILTER INPUTS */
 .filter-item select,
 .filter-item input:not([type="checkbox"]) {
     width: 100%;
@@ -885,7 +993,7 @@ export default {
     box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.1);
 }
 
-/* RANGE */
+/* RANGE INPUTS */
 .range-inputs {
     display: flex;
     gap: 8px;
@@ -935,10 +1043,143 @@ export default {
     background: #334155;
 }
 
+/* LISTINGS SECTION */
+.listings-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+/* LISTINGS HEADER + PAGINATION */
+.listings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.listings-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #0f172a;
+}
+
+.listings-header-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.listings-total {
+    min-width: 28px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* PAGINATION */
+.pagination-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.page-indicator {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+.page-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+}
+
+.page-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.page-btn--primary {
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #ffffff;
+}
+
+.page-btn--primary:hover:not(:disabled) {
+    background: #334155;
+    border-color: #334155;
+}
+
+.page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 /* RESPONSIVE */
 @media (max-width: 760px) {
+    .listings-page {
+        padding: 24px 14px 40px;
+    }
+
+    .category-selectors {
+        grid-template-columns: 1fr;
+    }
+
     .filter-group {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .category-section,
+    .listings-section {
+        padding: 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .listings-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .listings-header-right {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    .pagination-controls {
+        gap: 7px;
+    }
+
+    .page-btn {
+        padding: 0 10px;
+        font-size: 12px;
     }
 }
 
@@ -953,171 +1194,6 @@ export default {
 
     .filters-header {
         align-items: flex-start;
-    }
-}
-
-/* PATH */
-.path-builder {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 7px;
-    margin: 0 0 20px;
-    font-size: 14px;
-}
-
-.path-node {
-    padding: 0;
-    border: none;
-    background: none;
-    color: #64748b;
-    font-size: inherit;
-    cursor: pointer;
-}
-
-.path-node:hover:not(:disabled) {
-    color: #2563eb;
-    text-decoration: underline;
-}
-
-.path-node--current {
-    color: #1e293b;
-    font-weight: 600;
-    cursor: default;
-}
-
-.path-separator {
-    color: #a0a8b5;
-}
-
-/* TOOLBAR & PAGINATION */
-.toolbar-card {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 14px 18px;
-    margin-bottom: 22px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-}
-
-.meta-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.meta-chip {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    color: #475569;
-    font-size: 12px;
-    padding: 5px 10px;
-    border-radius: 8px;
-}
-
-.meta-chip strong {
-    color: #0f172a;
-}
-
-.pagination-controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.page-indicator {
-    font-size: 13px;
-    font-weight: 700;
-    color: #1e293b;
-    padding: 0 4px;
-}
-
-.page-btn {
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1e293b;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.page-btn:hover:not(:disabled) {
-    background: #f8fafc;
-    border-color: #94a3b8;
-}
-
-.page-btn--primary {
-    background: #1e3a8a;
-    border-color: #1e3a8a;
-    color: #ffffff;
-}
-
-.page-btn--primary:hover:not(:disabled) {
-    background: #1d4ed8;
-    border-color: #1d4ed8;
-}
-
-.page-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
-/* LISTINGS SECTION */
-.listings-section {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 22px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-}
-
-.listings-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 18px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #f1f5f9;
-}
-
-.listings-header h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: #0f172a;
-}
-
-.listings-total {
-    background: #eff6ff;
-    color: #1d4ed8;
-    font-size: 12px;
-    font-weight: 700;
-    padding: 4px 10px;
-    border-radius: 999px;
-}
-
-@media (max-width: 750px) {
-    .listings-page {
-        padding: 24px 14px 40px;
-    }
-
-    .category-selectors {
-        grid-template-columns: 1fr;
-    }
-
-    .category-section,
-    .listings-section {
-        padding: 16px;
     }
 }
 </style>

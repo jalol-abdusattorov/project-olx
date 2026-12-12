@@ -40,33 +40,35 @@ export const useListingsStore = defineStore('useListingsStore', () => {
         }
     }
 
-    async function fetchListingsGC(global_category, limit, skip) {
-        loading.value = false
+    async function fetchListingsGC(global_category, filters, limit, skip) {
+        loading.value = true
         error.value = null
 
         try {
             const response = await api.get('/listings/global_category/all', {
                 params: {
-                    global_category: global_category,
-                    limit: limit,
-                    skip: skip
+                    global_category,
+                    filters: JSON.stringify(filters),
+                    limit,
+                    skip
                 }
             })
-            const data = response.data
 
-            return data
+            return response.data
+
         } catch (exc) {
-            const detail = exc.response?.data?.detail;
+            const detail = exc.response?.data?.detail
 
             if (Array.isArray(detail)) {
-                error.value = detail.map(err => err.msg).join("\n");
+                error.value = detail.map(err => err.msg).join("\n")
             } else if (typeof detail === "string") {
-                error.value = detail;
+                error.value = detail
             } else {
-                error.value = "Something went wrong.";
+                error.value = "Something went wrong."
             }
 
-            throw exc;
+            throw exc
+
         } finally {
             loading.value = false
         }

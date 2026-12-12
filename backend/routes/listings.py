@@ -9,7 +9,7 @@ from pymongo import ReturnDocument
 from models import ListingRequest, BuyListingRequest
 from mongodb import *
 from auth.services.auth_service import get_current_user_id
-from routes.route_utils import belongs_to_attribute, get_applicable_filters, query_builder, serialize_listings, swagger_bearer_scheme, validate_filters
+from routes.route_utils import apply_filters, belongs_to_attribute, get_applicable_filters, get_global_filter_definitions, query_builder, serialize_listings, swagger_bearer_scheme, validate_filters
 
 
 router = APIRouter()
@@ -135,6 +135,7 @@ def get_listings(
 @router.get("/listings/global_category/all")
 def listings_from_global_category(
     global_category: str,
+    filters: str = Query("{}"),
     limit: int = Query(20, ge=1, le=100),
     skip: int = Query(0, ge=0),
     current_user: str = Depends(get_current_user_id)
@@ -144,11 +145,32 @@ def listings_from_global_category(
     except bson.errors.InvalidId:
         raise invalid_id_exception
 
+    try:
+        filters = json.loads(filters)
+    except json.JSONDecodeError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid filters JSON"
+        )
+
+    if not isinstance(filters, dict):
+        raise HTTPException(
+            status_code=400,
+            detail="Filters must be a JSON object"
+        )
+
+    filter_definitions = get_global_filter_definitions()
+
+    validate_filters(filters, filter_definitions)
+
+    # Base query
     query = {
         "category": gc_id,
         "status": "active",
-        "expires_at": { "$gt": dt.now(timezone.utc) }
+        "expires_at": {"$gt": dt.now(timezone.utc)}
     }
+
+    apply_filters(query, filters, filter_definitions)
 
     cursor = (
         listings_collection.find(query)

@@ -203,6 +203,49 @@ def get_descendants(subcategory_id: ObjectId):
 
     return descendants
 
+
+def get_global_filter_definitions():
+    return list(filters_collection.find({
+        "scope": "global",
+        "is_active": True
+    }))
+
+def apply_filters(query: dict, filters: dict, filter_definitions: list[dict]):
+    definitions = {
+        definition["key"]: definition
+        for definition in filter_definitions
+    }
+
+    for key, value in filters.items():
+        definition = definitions.get(key)
+
+        if not definition:
+            continue
+
+        field = definition["field"]
+        filter_type = definition["type"]
+
+        if filter_type in ["range", "number"]:
+            conditions = {}
+
+            if value.get("min") is not None:
+                conditions["$gte"] = value["min"]
+
+            if value.get("max") is not None:
+                conditions["$lte"] = value["max"]
+
+            if conditions:
+                query[field] = conditions
+
+        elif filter_type in ["select", "boolean", "text"]:
+            query[field] = value
+
+        elif filter_type in ["multiselect", "multi_select"]:
+            if value:
+                query[field] = {"$in": value}
+
+    return query
+
 def query_builder(
     subcategory_id: ObjectId,
     filters: dict,
@@ -213,7 +256,10 @@ def query_builder(
     })
 
     if not subcategory:
-        raise HTTPException(status_code=404, detail="Subcategory not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Subcategory not found"
+        )
 
     descendants = get_descendants(subcategory_id)
 
@@ -223,36 +269,6 @@ def query_builder(
         "expires_at": {"$gt": dt.now(timezone.utc)}
     }
 
-    for filter_def in filter_definitions:
-        key = filter_def['key']
-
-        if key not in filters:
-            continue
-
-        value = filters[key]
-
-        field = filter_def['field']
-        filter_type = filter_def['type']
-
-        if filter_type in ("range", "number"):
-            condition = {}
-
-            if value.get("min") is not None:
-                condition["$gte"] = value["min"]
-
-            if value.get("max") is not None:
-                condition["$lte"] = value["max"]
-
-            if condition:
-                query[field] = condition
-
-        elif filter_type == "select":
-            query[field] = value
-
-        elif filter_type == "multiselect":
-            query[field] = {"$in": value}
-
-        elif filter_type == "boolean":
-            query[field] = value
+    apply_filters(query, filters, filter_definitions)
 
     return query

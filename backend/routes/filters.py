@@ -55,6 +55,7 @@ def create_special_filter(
 
     new_filter = special_filter.model_dump(exclude_none=True)
     new_filter["subcategory_id"] = subcategory_id
+    new_filter["scope"] = "special"
 
     filter_id = filters_collection.insert_one(new_filter).inserted_id
 
@@ -76,7 +77,7 @@ def get_filters(
             subcategory_id = ObjectId(subcategory_id)
         except bson.errors.InvalidId:
             raise invalid_id_exception
-    
+
     if active_only:
         global_query = {
             "scope": "global",
