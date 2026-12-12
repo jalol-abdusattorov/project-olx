@@ -190,15 +190,37 @@ def get_applicable_filters(subcategory_id: ObjectId):
         ]
     }))
 
+def get_descendants(subcategory_id: ObjectId):
+    descendants = [subcategory_id]
+
+    children = list(subcategories_collection.find(
+        { "parent_id": subcategory_id },
+        { "_id": 1 }
+    ))
+
+    for child in children:
+        descendants.extend(get_descendants(child["_id"]))
+
+    return descendants
+
 def query_builder(
     subcategory_id: ObjectId,
     filters: dict,
     filter_definitions: list[dict]
 ):
+    subcategory = subcategories_collection.find_one({
+        "_id": subcategory_id
+    })
+
+    if not subcategory:
+        raise HTTPException(status_code=404, detail="Subcategory not found")
+
+    descendants = get_descendants(subcategory_id)
+
     query = {
-        "current_subcategory": subcategory_id,
+        "current_subcategory": {"$in": descendants},
         "status": "active",
-        "expires_at": { "$gt": dt.now(timezone.utc) }
+        "expires_at": {"$gt": dt.now(timezone.utc)}
     }
 
     for filter_def in filter_definitions:
