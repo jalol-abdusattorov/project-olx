@@ -4,7 +4,7 @@
         @click="$emit('select', listing)"
     >
         <!-- LEFT THUMBNAIL -->
-        <div class="listing-row__media">
+        <!-- <div class="listing-row__media">
             <img
                 v-if="thumbnailUrl"
                 :src="thumbnailUrl"
@@ -21,7 +21,7 @@
             >
                 ACTIVE
             </span>
-        </div>
+        </div> -->
 
         <!-- MIDDLE DETAILS -->
         <div class="listing-row__body">
@@ -228,6 +228,7 @@ export default {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    padding-bottom: 12px;
 }
 
 .listing-row__pill {

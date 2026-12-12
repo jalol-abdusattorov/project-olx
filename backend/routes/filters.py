@@ -76,7 +76,7 @@ def get_filters(
             subcategory_id = ObjectId(subcategory_id)
         except bson.errors.InvalidId:
             raise invalid_id_exception
-
+    
     if active_only:
         global_query = {
             "scope": "global",

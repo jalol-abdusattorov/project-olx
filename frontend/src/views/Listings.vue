@@ -64,25 +64,228 @@
                 <template v-for="(node, index) in builtPath" :key="node._id || node.name">
                     <button
                         type="button"
+                        class="path-node"
+                        :class="{ 'path-node--current': index === builtPath.length - 1 }"
                         :disabled="index === builtPath.length - 1"
-                        :class="[
-                            'path-node',
-                            node.isGlobal ? 'path-node--global' : 'path-node--subcategory',
-                            { 'path-node--current': index === builtPath.length - 1 }
-                        ]"
                         @click="handlePathNodeClick(node)"
                     >
                         {{ node.name }}
                     </button>
-                    <span
-                        v-if="index < builtPath.length - 1"
-                        class="path-separator"
-                        aria-hidden="true"
-                    >
+
+                    <span v-if="index < builtPath.length - 1" class="path-separator">
                         /
                     </span>
                 </template>
             </nav>
+
+            <!-- FILTERS SECTION -->
+            <section
+                v-if="filtersStore.globalFilters.length || filtersStore.specialFilters.length"
+                class="filters-section"
+            >
+                <div class="filters-header">
+                    <div>
+                        <h2>Filters</h2>
+                        <p>Customize your search results.</p>
+                    </div>
+
+                    <button type="button" @click="resetFilters">
+                        Clear filters
+                    </button>
+                </div>
+
+                <!-- GLOBAL FILTERS -->
+                <div v-if="filtersStore.globalFilters.length" class="filter-group">
+                    <h3>General filters</h3>
+
+                    <div
+                        v-for="filter in filtersStore.globalFilters"
+                        :key="filter._id"
+                        class="filter-item"
+                    >
+                        <label class="filter-label">{{ filter.label }}</label>
+
+                        <!-- SELECT -->
+                        <select
+                            v-if="filter.type === 'select'"
+                            v-model="filters[filter.key]"
+                        >
+                            <option :value="null">Any</option>
+
+                            <option
+                                v-for="option in filter.options || []"
+                                :key="option"
+                                :value="option"
+                            >
+                                {{ option }}
+                            </option>
+                        </select>
+
+                        <!-- MULTISELECT -->
+                        <div
+                            v-else-if="['multiselect', 'multi_select'].includes(filter.type)"
+                            class="checkbox-options"
+                        >
+                            <label
+                                v-for="option in filter.options || []"
+                                :key="option"
+                            >
+                                <input
+                                    type="checkbox"
+                                    :value="option"
+                                    v-model="filters[filter.key]"
+                                >
+                                {{ option }}
+                            </label>
+                        </div>
+
+                        <!-- RANGE -->
+                        <div v-else-if="filter.type === 'range'" class="range-inputs">
+                            <input
+                                type="number"
+                                v-if="filters[filter.key]"
+                                v-model.number="filters[filter.key].min"
+                                :placeholder="`Min ${filter.label}`"
+                                :min="filter.min"
+                                :max="filter.max"
+                            >
+
+                            <input
+                                type="number"
+                                v-if="filters[filter.key]"
+                                v-model.number="filters[filter.key].max"
+                                :placeholder="`Max ${filter.label}`"
+                                :min="filter.min"
+                                :max="filter.max"
+                            >
+                        </div>
+
+                        <!-- NUMBER -->
+                        <input
+                            v-else-if="filter.type === 'number'"
+                            type="number"
+                            v-model.number="filters[filter.key]"
+                            :min="filter.min"
+                            :max="filter.max"
+                            :placeholder="`Enter ${filter.label}`"
+                        >
+
+                        <!-- BOOLEAN -->
+                        <select
+                            v-else-if="filter.type === 'boolean'"
+                            v-model="filters[filter.key]"
+                        >
+                            <option :value="null">Any</option>
+                            <option :value="true">Yes</option>
+                            <option :value="false">No</option>
+                        </select>
+
+                        <!-- TEXT -->
+                        <input
+                            v-else-if="filter.type === 'text'"
+                            type="text"
+                            v-model="filters[filter.key]"
+                            :placeholder="`Enter ${filter.label}`"
+                        >
+                    </div>
+                </div>
+
+                <!-- SPECIAL FILTERS -->
+                <div v-if="filtersStore.specialFilters.length" class="filter-group">
+                    <h3>Category-specific filters</h3>
+
+                    <div
+                        v-for="filter in filtersStore.specialFilters"
+                        :key="filter._id"
+                        class="filter-item"
+                    >
+                        <label class="filter-label">{{ filter.label }}</label>
+
+                        <select
+                            v-if="filter.type === 'select'"
+                            v-model="filters[filter.key]"
+                        >
+                            <option :value="null">Any</option>
+
+                            <option
+                                v-for="option in filter.options || []"
+                                :key="option"
+                                :value="option"
+                            >
+                                {{ option }}
+                            </option>
+                        </select>
+
+                        <div
+                            v-else-if="['multiselect', 'multi_select'].includes(filter.type)"
+                            class="checkbox-options"
+                        >
+                            <label
+                                v-for="option in filter.options || []"
+                                :key="option"
+                            >
+                                <input
+                                    type="checkbox"
+                                    :value="option"
+                                    v-model="filters[filter.key]"
+                                >
+                                {{ option }}
+                            </label>
+                        </div>
+
+                        <div v-else-if="filter.type === 'range'" class="range-inputs">
+                            <input
+                                type="number"
+                                v-model.number="filters[filter.key].min"
+                                :placeholder="`Min ${filter.label}`"
+                                :min="filter.min"
+                                :max="filter.max"
+                            >
+
+                            <input
+                                type="number"
+                                v-model.number="filters[filter.key].max"
+                                :placeholder="`Max ${filter.label}`"
+                                :min="filter.min"
+                                :max="filter.max"
+                            >
+                        </div>
+
+                        <input
+                            v-else-if="filter.type === 'number'"
+                            type="number"
+                            v-model.number="filters[filter.key]"
+                            :min="filter.min"
+                            :max="filter.max"
+                            :placeholder="`Enter ${filter.label}`"
+                        >
+
+                        <select
+                            v-else-if="filter.type === 'boolean'"
+                            v-model="filters[filter.key]"
+                        >
+                            <option :value="null">Any</option>
+                            <option :value="true">Yes</option>
+                            <option :value="false">No</option>
+                        </select>
+
+                        <input
+                            v-else-if="filter.type === 'text'"
+                            type="text"
+                            v-model="filters[filter.key]"
+                            :placeholder="`Enter ${filter.label}`"
+                        >
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    class="apply-filters-btn"
+                    @click="applyFilters"
+                >
+                    Apply filters
+                </button>
+            </section>
 
             <!-- PAGINATION & META BAR -->
             <div class="toolbar-card">
@@ -119,7 +322,7 @@
                     <span class="listings-total">{{ total ?? 0 }}</span>
                 </div>
 
-                <ListingsComponent :listings="listings" @select="handleListingSelect" />
+                <ListingsComponent :listings="listings" />
             </section>
         </div>
     </div>
@@ -132,6 +335,7 @@ import { useSubcategoriesStore } from '../stores/subcategoiresStore'
 import { useCategoriesStore } from '../stores/categoriesStore'
 import { useListingsStore } from '../stores/listingsStore'
 import ListingsComponent from '../components/ListingsComponent.vue'
+import { useFiltersStore } from '../stores/filtersStore.js'
 
 export default {
     components: { ListingsComponent },
@@ -139,6 +343,7 @@ export default {
         const listingsStore = useListingsStore()
         const categoriesStore = useCategoriesStore()
         const subcategoriesStore = useSubcategoriesStore()
+        const filtersStore = useFiltersStore()
 
         const subcategoryId = ref(null)
         const globalCategory = ref(null)
@@ -158,6 +363,89 @@ export default {
 
         const listings = ref([])
         const total = ref(null)
+
+        const filters = ref({})
+
+        const initializeFilterValues = () => {
+            const allFilters = [
+                ...filtersStore.globalFilters,
+                ...filtersStore.specialFilters
+            ]
+
+            filters.value = {}
+
+            allFilters.forEach(filter => {
+                switch (filter.type) {
+                    case 'range':
+                    case 'number':
+                        filters.value[filter.key] = {
+                            min: null,
+                            max: null
+                        }
+                        break
+
+                    case 'multiselect':
+                        filters.value[filter.key] = []
+                        break
+
+                    case 'boolean':
+                        filters.value[filter.key] = null
+                        break
+
+                    default:
+                        filters.value[filter.key] = ''
+                }
+            })
+        }
+        const getActiveFilters = () => {
+            const activeFilters = {}
+
+            for (const [key, value] of Object.entries(filters.value)) {
+                if (value === null || value === '') continue
+
+                if (Array.isArray(value)) {
+                    if (value.length) {
+                        activeFilters[key] = value
+                    }
+                    continue
+                }
+
+                if (typeof value === 'object') {
+                    const range = {}
+
+                    if (value.min !== null && value.min !== '') {
+                        range.min = value.min
+                    }
+
+                    if (value.max !== null && value.max !== '') {
+                        range.max = value.max
+                    }
+
+                    if (Object.keys(range).length) {
+                        activeFilters[key] = range
+                    }
+
+                    continue
+                }
+
+                activeFilters[key] = value
+            }
+
+            return activeFilters
+        }
+        const applyFilters = async () => {
+            page.value = 1
+
+            if (subcategory.value) {
+                await loadListings(subcategoryId.value)
+            } else if (globalCategory.value) {
+                await loadListingsGC(globalCategory.value)
+            }
+        }
+        const resetFilters = async () => {
+            initializeFilterValues()
+            await applyFilters()
+        }
 
         const page = ref(1)
         const limit = ref(50)
@@ -226,7 +514,7 @@ export default {
         }
         const loadListings = async (subcategoryId) => {
             try {
-                const data = await listingsStore.fetchListings(subcategoryId, {}, limit.value, skip.value)
+                const data = await listingsStore.fetchListings(subcategoryId, getActiveFilters(), limit.value, skip.value)
 
                 if (!data?.ok) return
 
@@ -296,7 +584,8 @@ export default {
             })
         }
 
-        const loadPageData = () => {
+        const loadPageData = async () => {
+            // Wipe everything
             subcategoryId.value = route.query.subcategory_id || null
             globalCategory.value = route.query.global_category_id || null
 
@@ -310,17 +599,29 @@ export default {
             listings.value = []
             total.value = null
 
-            // IF GLOBAL CATEGORY
-            if (subcategoryId.value === null && !!globalCategory.value) {
-                fetchGlobalDetails(globalCategory.value)
-                loadListingsGC(globalCategory.value)
-                isGlobalCategory.value = true
-                // IF SUBCATEGORY
-            } else if (!!subcategoryId.value && globalCategory.value === null) {
-                fetchSubcategoryDetails(subcategoryId.value)
-                loadListings(subcategoryId.value)
+            filtersStore.clearFilters()
+
+            // Fetch
+            if (subcategoryId.value && !globalCategory.value) {
+                // SUBCATEGORY
                 isGlobalCategory.value = false
+
+                await Promise.all([
+                    fetchSubcategoryDetails(subcategoryId.value),
+                    loadListings(subcategoryId.value),
+                    filtersStore.fetchFilters(subcategoryId.value)
+                ])
+            } else if (globalCategory.value && !subcategoryId.value) {
+                // GLOBAL CATEGORY
+                isGlobalCategory.value = true
+                
+                await Promise.all([
+                    fetchGlobalDetails(globalCategory.value),
+                    loadListingsGC(globalCategory.value),
+                    filtersStore.fetchFilters()
+                ])
             }
+            initializeFilterValues()
         }
 
         watch(
@@ -353,6 +654,10 @@ export default {
             handlePathNodeClick,
             nextPage,
             prevPage,
+            filtersStore,
+            filters,
+            applyFilters,
+            resetFilters,
         }
     }
 }
@@ -473,74 +778,216 @@ export default {
     pointer-events: none;
 }
 
-/* PATH BUILDER */
+/* FILTERS SECTION */
+.filters-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px 22px;
+    margin: 18px 0 22px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.filters-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.filters-header h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 750;
+    color: #0f172a;
+}
+
+.filters-header p {
+    margin: 5px 0 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.filters-header button {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 7px 10px;
+    border-radius: 6px;
+}
+
+.filters-header button:hover {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+/* FILTER GROUPS */
+.filter-group {
+    border-top: 1px solid #edf0f4;
+    padding: 17px 0 5px;
+}
+
+.filter-group h3 {
+    margin: 0 0 15px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+}
+
+/* FILTER GRID */
+.filter-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 20px;
+    row-gap: 15px;
+}
+
+.filter-group h3 {
+    grid-column: 1 / -1;
+}
+
+.filter-item {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.filter-label {
+    font-size: 13px;
+    font-weight: 650;
+    color: #334155;
+}
+
+/* INPUTS */
+.filter-item select,
+.filter-item input:not([type="checkbox"]) {
+    width: 100%;
+    min-width: 0;
+    height: 39px;
+    padding: 0 11px;
+    border: 1px solid #dbe1e9;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.filter-item select:focus,
+.filter-item input:focus {
+    border-color: #64748b;
+    box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.1);
+}
+
+/* RANGE */
+.range-inputs {
+    display: flex;
+    gap: 8px;
+}
+
+.range-inputs input {
+    flex: 1;
+    min-width: 0;
+}
+
+/* CHECKBOXES */
+.checkbox-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px 15px;
+}
+
+.checkbox-options label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #475569;
+    cursor: pointer;
+}
+
+.checkbox-options input {
+    accent-color: #334155;
+}
+
+/* APPLY BUTTON */
+.apply-filters-btn {
+    display: block;
+    margin: 18px 0 0 auto;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 7px;
+    background: #1e293b;
+    color: white;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.apply-filters-btn:hover {
+    background: #334155;
+}
+
+/* RESPONSIVE */
+@media (max-width: 760px) {
+    .filter-group {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .filters-section {
+        padding: 16px;
+    }
+
+    .filter-group {
+        grid-template-columns: 1fr;
+    }
+
+    .filters-header {
+        align-items: flex-start;
+    }
+}
+
+/* PATH */
 .path-builder {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: 12px 16px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    margin-bottom: 18px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    gap: 7px;
+    margin: 0 0 20px;
+    font-size: 14px;
 }
 
 .path-node {
-    appearance: none;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    padding: 5px 12px;
-    font-size: 13px;
-    line-height: 1.3;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #64748b;
+    font-size: inherit;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
-.path-node--global {
-    background: #eff6ff;
-    border-color: #bfdbfe;
-    color: #1e3a8a; /* deep blue */
-    font-weight: 700;
-}
-
-.path-node--global:hover:not(:disabled) {
-    background: #dbeafe;
-    border-color: #93c5fd;
-    transform: translateY(-1px);
-}
-
-.path-node--subcategory {
-    background: #f0f9ff;
-    border-color: #bae6fd;
-    color: #0284c7; /* light blue */
-    font-weight: 600;
-}
-
-.path-node--subcategory:hover:not(:disabled) {
-    background: #e0f2fe;
-    border-color: #7dd3fc;
-    transform: translateY(-1px);
+.path-node:hover:not(:disabled) {
+    color: #2563eb;
+    text-decoration: underline;
 }
 
 .path-node--current {
+    color: #1e293b;
+    font-weight: 600;
     cursor: default;
-    opacity: 0.9;
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
-}
-
-.path-node:focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
 }
 
 .path-separator {
-    color: #94a3b8;
-    font-size: 14px;
-    font-weight: 600;
-    padding: 0 2px;
-    user-select: none;
+    color: #a0a8b5;
 }
 
 /* TOOLBAR & PAGINATION */
