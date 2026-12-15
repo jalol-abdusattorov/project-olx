@@ -25,13 +25,11 @@ def create_attribute(
     if not request.state.admin:
         raise permission_denied_exception
 
-    new_attributes = {
-        "category_id": attribute.category_id,
-        "subcategory_id": attribute.subcategory_id,
-        "attributes": attribute.attributes
-    }
+    new_attribute = attribute.model_dump(exclude_none=True)
+    new_attribute['category_id'] = ObjectId(new_attribute['category_id'])
+    new_attribute['subcategory_id'] = ObjectId(new_attribute['subcategory_id'])
 
-    attr_id = attributes_collection.insert_one(new_attributes).inserted_id
+    attr_id = attributes_collection.insert_one(new_attribute).inserted_id
 
     return {
         "ok": True,
@@ -43,29 +41,114 @@ def create_attribute(
 @router.get("/attributes")
 def get_subcategory_attributes(
     subcategory_id: str | None = None,
-    attribute_id: str | None = None, 
+    attribute_id: str | None = None,
+    active_only: bool = True,
     current_user: str = Depends(get_current_user_id)
 ):
     if not subcategory_id and not attribute_id:
-        return HTTPException(status_code=400, detail="Client didn't send required data")
+        raise HTTPException(
+            status_code=400,
+            detail="subcategory_id or attribute_id is required"
+        )
 
+    if attribute_id:
+        try:
+            attribute_id = ObjectId(attribute_id)
+        except bson.errors.InvalidId:
+            raise invalid_id_exception
+
+        query = {"_id": attribute_id}
+        if active_only:
+            query["is_active"] = True
+
+        attr = attributes_collection.find_one(query)
+        if not attr:
+            raise HTTPException(
+                status_code=404,
+                detail="Attribute not found"
+            )
+
+        attr["_id"] = str(attr["_id"])
+        attr["category_id"] = str(attr["category_id"])
+        attr["subcategory_id"] = str(attr["subcategory_id"])
+
+        return {
+            "ok": True,
+            "attribute": attr
+        }
+
+    # Fetch applicable attributes for a subcategory
     try:
         subcategory_id = ObjectId(subcategory_id)
     except bson.errors.InvalidId:
         raise invalid_id_exception
 
-    if not attribute_id:
-        attr = attributes_collection.find_one({ "subcategory_id": subcategory_id })
-    else:
-        attr = attributes_collection.find_one({ "_id": attribute_id })
+    subcategory = subcategories_collection.find_one({
+        "_id": subcategory_id
+    })
 
-    attr['_id'] = str(attr['_id'])
-    attr['category_id'] = str(attr['category_id'])
-    attr['subcategory_id'] = str(attr['subcategory_id'])
+    if not subcategory:
+        raise HTTPException(
+            status_code=404,
+            detail="Subcategory not found"
+        )
+
+    attributes = []
+
+    # 1. Fetch attributes belonging to the selected subcategory
+    selected_query = {
+        "subcategory_id": subcategory_id
+    }
+
+    if active_only:
+        selected_query["is_active"] = True
+
+    attributes.extend(
+        list(attributes_collection.find(selected_query))
+    )
+
+    # 2. Walk through parent subcategories
+    parent_id = subcategory.get("parent_id")
+    visited = {subcategory_id}
+
+    while parent_id:
+        if parent_id in visited:
+            break
+
+        visited.add(parent_id)
+
+        # Fetch only inherited attributes from this parent
+        parent_query = {
+            "subcategory_id": parent_id,
+            "inherit": True
+        }
+
+        if active_only:
+            parent_query["is_active"] = True
+
+        attributes.extend(
+            list(attributes_collection.find(parent_query))
+        )
+
+        parent = subcategories_collection.find_one(
+            {"_id": parent_id},
+            {"parent_id": 1}
+        )
+
+        if not parent:
+            break
+
+        parent_id = parent.get("parent_id")
+
+    # 3. Serialize ObjectIds
+    for attr in attributes:
+        attr["_id"] = str(attr["_id"])
+        attr["category_id"] = str(attr["category_id"])
+        attr["subcategory_id"] = str(attr["subcategory_id"])
 
     return {
         "ok": True,
-        "attribute": attr if attr else "Attribute doesn't exist"
+        "attributes": attributes
     }
 
 

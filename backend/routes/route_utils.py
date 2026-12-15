@@ -1,7 +1,7 @@
 from bson import ObjectId
 from fastapi import HTTPException
 from fastapi.security import HTTPBearer
-from datetime import datetime as dt, timezone
+from datetime import datetime as dt, timezone, date
 import re
 import phonenumbers
 
@@ -272,3 +272,90 @@ def query_builder(
     apply_filters(query, filters, filter_definitions)
 
     return query
+
+
+def validate_attribute_value(attribute, value):
+    attr_type = attribute["type"]
+    key = attribute["key"]
+
+    if value is None:
+        if attribute.get("required"):
+            raise ValueError(f"{key} is required")
+        return
+
+    if attr_type == "select":
+        if not isinstance(value, str):
+            raise ValueError(f"{key} must be a string")
+
+        if value not in attribute.get("options", []):
+            raise ValueError(f"Invalid option for {key}")
+
+    elif attr_type == "multi_select":
+        if not isinstance(value, list):
+            raise ValueError(f"{key} must be a list")
+
+        if not all(isinstance(item, str) for item in value):
+            raise ValueError(f"All values of {key} must be strings")
+
+        if len(value) != len(set(value)):
+            raise ValueError(f"Duplicate values are not allowed for {key}")
+
+        invalid_options = set(value) - set(attribute.get("options", []))
+
+        if invalid_options:
+            raise ValueError(f"Invalid options for {key}: {invalid_options}")
+
+    elif attr_type == "number":
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{key} must be a number")
+
+        if attribute.get("min_value") is not None:
+            if value < attribute["min_value"]:
+                raise ValueError(f"{key} is below the minimum value")
+
+        if attribute.get("max_value") is not None:
+            if value > attribute["max_value"]:
+                raise ValueError(f"{key} exceeds the maximum value")
+
+    elif attr_type == "boolean":
+        if not isinstance(value, bool):
+            raise ValueError(f"{key} must be a boolean")
+
+    elif attr_type == "text":
+        if not isinstance(value, str):
+            raise ValueError(f"{key} must be a string")
+
+        if attribute.get("max_length") is not None:
+            if len(value) > attribute["max_length"]:
+                raise ValueError(f"{key} is too long")
+
+    elif attr_type == "date":
+        if not isinstance(value, str):
+            raise ValueError(f"{key} must be a date string")
+
+        try:
+            date.fromisoformat(value)
+        except ValueError:
+            raise ValueError(f"{key} must use YYYY-MM-DD format")
+
+def validate_listing_attributes(attributes, applicable_attributes):
+    definitions = {
+        attr["key"]: attr
+        for attr in applicable_attributes
+        if attr.get("is_active", True)
+    }
+
+    # Reject unknown attributes
+    unknown = set(attributes.keys()) - set(definitions.keys())
+
+    if unknown:
+        raise ValueError(f"Unknown attributes: {', '.join(unknown)}")
+
+    # Check required attributes and validate submitted values
+    for key, definition in definitions.items():
+        value = attributes.get(key)
+
+        if key not in attributes and definition.get("required"):
+            raise ValueError(f"{key} is required")
+
+        validate_attribute_value(definition, value)

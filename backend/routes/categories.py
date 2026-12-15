@@ -182,11 +182,31 @@ def get_all_categories(
 
 # AUTHORIZED
 @router.get("/categories/only_global")
-def globalCategories(
+def global_categories(
     current_user: str = Depends(get_current_user_id)
 ):
     global_categories = categories_collection.find()
     return {
         "ok": True,
         "categories": [serializeGlobalCategory(i) for i in global_categories]
+    }
+
+
+# AUTHORIZED
+@router.get("/all-categories")
+def all_categories(
+    current_user: str = Depends(get_current_user_id)
+):
+    global_categories = list(categories_collection.find({}))
+    categories_map = {}
+    gcategories_map = {str(i['_id']): serializeGlobalCategory(i) for i in global_categories}
+
+    for gcategory in global_categories:
+        descendants = list(subcategories_collection.find({ "absolute_parent_id": ObjectId(gcategory['_id']) }).sort({ "level": 1 }))
+        categories_map[gcategory['_id']] = serialize(descendants)
+
+    return {
+        "ok": True,
+        "categories_map": categories_map,
+        "gcategories_map": gcategories_map,
     }

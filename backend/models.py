@@ -83,7 +83,7 @@ class Payment(BaseModel):
         "cash",
     ]
     price: float | int
-    currency: Literal["UZS", "USD"]
+    currency: Literal["UZS"]
 
     @model_validator(mode="after")
     def validate_currency_rules(self) -> "Payment":
@@ -99,8 +99,8 @@ class Payment(BaseModel):
 
 
 class ListingRequest(BaseModel):
-    title: str
-    description: str
+    title: str = Field(min_length=16, max_length=70)
+    description: str = Field(min_length=16, max_length=1000)
     category_id: str
 
     # [ "6ab2...", "6ab45..." ]
@@ -169,25 +169,83 @@ class ListingRequest(BaseModel):
 class AttributeRequest(BaseModel):
     category_id: str
     subcategory_id: str
-    attributes: dict[str, Any]
+
+    key: str = Field(min_length=1, max_length=100)
+    label: str = Field(min_length=1, max_length=100)
+
+    type: Literal[
+        "select",
+        "multi_select",
+        "number",
+        "boolean",
+        "text",
+        "date"
+    ]
+
+    options: list[str] | None = None
+
+    min_value: float | None = None
+    max_value: float | None = None
+    max_length: int | None = Field(default=None, ge=1)
+
+    required: bool = False
+    inherit: bool = False
+    is_active: bool = True
 
     @model_validator(mode="after")
-    def validate_ids(self):
+    def validate_attribute(self):
         try:
-            self.category_id = ObjectId(self.category_id)
-            self.subcategory_id = ObjectId(self.subcategory_id)
+            category_id = ObjectId(self.category_id)
+            subcategory_id = ObjectId(self.subcategory_id)
         except bson.errors.InvalidId:
-            raise ValueError(f"Invalid ID format")
+            raise ValueError("Invalid ID format")
 
-        category = categories_collection.find_one({ "_id": self.category_id })
-        subcategory = subcategories_collection.find_one({ "_id": self.subcategory_id })
+        category = categories_collection.find_one({
+            "_id": category_id
+        })
 
-        if not category: raise ValueError(f"Category not found")
-        if not subcategory: raise ValueError(f"Subcategory not found")
+        subcategory = subcategories_collection.find_one({
+            "_id": subcategory_id
+        })
 
-        attr = attributes_collection.find_one({ "category_id": self.category_id, "subcategory_id": self.subcategory_id })
-        if attr:
-            raise ValueError("Attribute already exists")
+        if not category:
+            raise ValueError("Category not found")
+
+        if not subcategory:
+            raise ValueError("Subcategory not found")
+
+        if subcategory.get("absolute_parent_id") != category_id:
+            raise ValueError("Subcategory does not belong to this category")
+
+        existing = attributes_collection.find_one({
+            "subcategory_id": subcategory_id,
+            "key": self.key
+        })
+
+        if existing:
+            raise ValueError("Attribute with this key already exists")
+
+        if self.type in ["select", "multi_select"]:
+            if not self.options:
+                raise ValueError("Options are required for select attributes")
+
+            if len(self.options) != len(set(self.options)):
+                raise ValueError("Duplicate options are not allowed")
+
+        elif self.options:
+            raise ValueError("Options are only allowed for select attributes")
+
+        if self.min_value is not None and self.max_value is not None:
+            if self.min_value > self.max_value:
+                raise ValueError("min_value cannot exceed max_value")
+
+        if self.type != "number" and (
+            self.min_value is not None or self.max_value is not None
+        ):
+            raise ValueError("min_value and max_value are only allowed for number attributes")
+
+        if self.max_length is not None and self.type != "text":
+            raise ValueError("max_length is only allowed for text attributes")
 
         return self
 
@@ -231,7 +289,6 @@ class BaseFilterRequest(BaseModel):
 
         return self
 
-
 class FilterRequest(BaseFilterRequest):
     is_active: bool = True
 
@@ -239,6 +296,8 @@ class SpecialFilterRequest(BaseFilterRequest):
     subcategory_id: str
     unit: str | None = None
     is_active: bool
+    inherit: bool = False
+
 
 class Profile(BaseModel):
     fullname: str | None = None

@@ -78,34 +78,74 @@ def get_filters(
         except bson.errors.InvalidId:
             raise invalid_id_exception
 
+    # Fetch global filters
+    global_query = {"scope": "global"}
+
     if active_only:
-        global_query = {
-            "scope": "global",
-            "is_active": True
-        }
-        special_query = {
-            "scope": "special",
-            "subcategory_id": subcategory_id,
-            "is_active": True
-        }
-    else:
-        global_query = {
-            "scope": "global",
-        }
-        special_query = {
-            "scope": "special",
-            "subcategory_id": subcategory_id,
-        }
+        global_query["is_active"] = True
 
     global_filters = list(filters_collection.find(global_query))
-    special_filters = list(filters_collection.find(special_query))
 
-    for i in global_filters:
-        i['_id'] = str(i['_id'])
+    # Fetch applicable special filters
+    special_filters = []
 
-    for j in special_filters:
-        j['_id'] = str(j['_id'])
-        j['subcategory_id'] = str(j['subcategory_id'])
+    if subcategory_id:
+        current_subcategory = subcategories_collection.find_one(
+            {"_id": subcategory_id}
+        )
+
+        if not current_subcategory:
+            raise HTTPException(
+                status_code=404,
+                detail="Subcategory not found."
+            )
+
+        # Filters belonging to the selected subcategory always apply.
+        selected_query = {
+            "scope": "special",
+            "subcategory_id": subcategory_id
+        }
+
+        if active_only:
+            selected_query["is_active"] = True
+
+        special_filters.extend(
+            list(filters_collection.find(selected_query))
+        )
+
+        parent_id = current_subcategory.get("parent_id")
+
+        while parent_id:
+            parent_query = {
+                "scope": "special",
+                "subcategory_id": parent_id,
+                "inherit": True
+            }
+
+            if active_only:
+                parent_query["is_active"] = True
+
+            special_filters.extend(
+                list(filters_collection.find(parent_query))
+            )
+
+            parent = subcategories_collection.find_one(
+                {"_id": parent_id},
+                {"parent_id": 1}
+            )
+
+            if not parent:
+                break
+
+            parent_id = parent.get("parent_id")
+
+    # Serialize ObjectIds
+    for filter_doc in global_filters:
+        filter_doc["_id"] = str(filter_doc["_id"])
+
+    for filter_doc in special_filters:
+        filter_doc["_id"] = str(filter_doc["_id"])
+        filter_doc["subcategory_id"] = str(filter_doc["subcategory_id"])
 
     return {
         "ok": True,
