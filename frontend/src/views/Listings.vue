@@ -120,7 +120,6 @@
                 <div class="filters-header">
                     <div>
                         <h2>Filters</h2>
-                        <p>Customize your search results.</p>
                     </div>
 
                     <button
@@ -132,109 +131,109 @@
                 </div>
 
                 <!-- GLOBAL FILTERS -->
-                <div
-                    v-if="filtersStore.globalFilters.length"
-                    class="filter-group"
-                >
-                    <h3>General filters</h3>
-
+                <div class="global-filters">
                     <div
-                        v-for="filter in filtersStore.globalFilters"
-                        :key="filter._id"
-                        class="filter-item"
+                        v-if="filtersStore.globalFilters.length"
+                        class="filter-group"
                     >
-                        <label class="filter-label">
-                            {{ filter.label }}
-                        </label>
-
-                        <!-- SELECT -->
-                        <select
-                            v-if="filter.type === 'select'"
-                            v-model="filters[filter.key]"
-                        >
-                            <option :value="null">Any</option>
-
-                            <option
-                                v-for="option in filter.options || []"
-                                :key="option"
-                                :value="option"
-                            >
-                                {{ option }}
-                            </option>
-                        </select>
-
-                        <!-- MULTISELECT -->
                         <div
-                            v-else-if="
-                                ['multiselect', 'multi_select'].includes(filter.type)
-                            "
-                            class="checkbox-options"
+                            v-for="filter in filtersStore.globalFilters"
+                            :key="filter._id"
+                            class="filter-item"
                         >
-                            <label
-                                v-for="option in filter.options || []"
-                                :key="option"
+                            <label class="filter-label">
+                                {{ filter.label }}
+                            </label>
+
+                            <!-- SELECT -->
+                            <select
+                                v-if="filter.type === 'select'"
+                                v-model="filters[filter.key]"
+                            >
+                                <option :value="null">Any</option>
+
+                                <option
+                                    v-for="option in filter.options || []"
+                                    :key="option"
+                                    :value="option"
+                                >
+                                    {{ option }}
+                                </option>
+                            </select>
+
+                            <!-- MULTISELECT -->
+                            <div
+                                v-else-if="
+                                    ['multiselect', 'multi_select'].includes(filter.type)
+                                "
+                                class="checkbox-options"
+                            >
+                                <label
+                                    v-for="option in filter.options || []"
+                                    :key="option"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :value="option"
+                                        v-model="filters[filter.key]"
+                                    >
+
+                                    {{ option }}
+                                </label>
+                            </div>
+
+                            <!-- RANGE -->
+                            <div
+                                v-else-if="filter.type === 'range'"
+                                class="range-inputs"
                             >
                                 <input
-                                    type="checkbox"
-                                    :value="option"
-                                    v-model="filters[filter.key]"
+                                    v-if="filters[filter.key]"
+                                    type="number"
+                                    v-model.number="filters[filter.key].min"
+                                    :placeholder="`Min ${filter.label}`"
+                                    :min="filter.min"
+                                    :max="filter.max"
                                 >
 
-                                {{ option }}
-                            </label>
-                        </div>
+                                <input
+                                    v-if="filters[filter.key]"
+                                    type="number"
+                                    v-model.number="filters[filter.key].max"
+                                    :placeholder="`Max ${filter.label}`"
+                                    :min="filter.min"
+                                    :max="filter.max"
+                                >
+                            </div>
 
-                        <!-- RANGE -->
-                        <div
-                            v-else-if="filter.type === 'range'"
-                            class="range-inputs"
-                        >
+                            <!-- NUMBER -->
                             <input
-                                v-if="filters[filter.key]"
+                                v-else-if="filter.type === 'number'"
                                 type="number"
-                                v-model.number="filters[filter.key].min"
-                                :placeholder="`Min ${filter.label}`"
+                                v-model.number="filters[filter.key]"
                                 :min="filter.min"
                                 :max="filter.max"
+                                :placeholder="`Enter ${filter.label}`"
                             >
 
+                            <!-- BOOLEAN -->
+                            <select
+                                v-else-if="filter.type === 'boolean'"
+                                v-model="filters[filter.key]"
+                            >
+                                <option :value="null">Any</option>
+                                <option :value="true">Yes</option>
+                                <option :value="false">No</option>
+                            </select>
+
+                            <!-- TEXT -->
                             <input
-                                v-if="filters[filter.key]"
-                                type="number"
-                                v-model.number="filters[filter.key].max"
-                                :placeholder="`Max ${filter.label}`"
-                                :min="filter.min"
-                                :max="filter.max"
+                                v-else-if="filter.type === 'text'"
+                                type="text"
+                                v-model="filters[filter.key]"
+                                :placeholder="`Enter ${filter.label}`"
                             >
                         </div>
-
-                        <!-- NUMBER -->
-                        <input
-                            v-else-if="filter.type === 'number'"
-                            type="number"
-                            v-model.number="filters[filter.key]"
-                            :min="filter.min"
-                            :max="filter.max"
-                            :placeholder="`Enter ${filter.label}`"
-                        >
-
-                        <!-- BOOLEAN -->
-                        <select
-                            v-else-if="filter.type === 'boolean'"
-                            v-model="filters[filter.key]"
-                        >
-                            <option :value="null">Any</option>
-                            <option :value="true">Yes</option>
-                            <option :value="false">No</option>
-                        </select>
-
-                        <!-- TEXT -->
-                        <input
-                            v-else-if="filter.type === 'text'"
-                            type="text"
-                            v-model="filters[filter.key]"
-                            :placeholder="`Enter ${filter.label}`"
-                        >
                     </div>
                 </div>
 
@@ -243,8 +242,6 @@
                     v-if="filtersStore.specialFilters.length"
                     class="filter-group"
                 >
-                    <h3>Category-specific filters</h3>
-
                     <div
                         v-for="filter in filtersStore.specialFilters"
                         :key="filter._id"
@@ -894,6 +891,10 @@ export default {
 }
 
 /* FILTERS SECTION */
+.global-filters {
+    padding-bottom: 20px;
+}
+
 .filters-section {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -1086,7 +1087,7 @@ export default {
     padding: 0 9px;
     border-radius: 999px;
     background: #eff6ff;
-    color: #2563eb;
+    color: #467a8d;
     font-size: 12px;
     font-weight: 700;
 }

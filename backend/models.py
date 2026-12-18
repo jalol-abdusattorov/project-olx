@@ -92,8 +92,8 @@ class Payment(BaseModel):
         if self.currency == "USD" and self.payment_method in local_only_methods:
             raise ValueError(f"{self.payment_method.capitalize()} only supports UZS payments, not USD.")
 
-        if self.currency == "UZS" and self.price < 100:
-            raise ValueError("Price is suspiciously low for UZS (under 100 so'm). Did you mean USD?")
+        # if self.currency == "UZS" and self.price < 50:
+        #     raise ValueError("Price is suspiciously low for UZS (under 50 so'm). Did you mean USD?")
 
         return self
 
@@ -106,7 +106,7 @@ class ListingRequest(BaseModel):
     # [ "6ab2...", "6ab45..." ]
     subcategory_path: list
     location: Location
-
+    
     payment: Payment
     owner_type: Literal["private", "business"]
 
@@ -119,6 +119,9 @@ class ListingRequest(BaseModel):
         hierarchy: 
         [level_1, level_2, level_3, ...] / Parent -> child / Ascending order
         """
+
+        if len(self.subcategory_path) <= 0:
+            raise ValueError(f"{self.subcategory_path} can't be empty")
 
         try:
             self.category_id = ObjectId(self.category_id)
@@ -149,7 +152,7 @@ class ListingRequest(BaseModel):
         ).sort({ "level": 1 }))
 
         if len(subcategories) != len(self.subcategory_path):
-            raise ValueError(f"One or more subcategories doesn't exist or doesn't belong in the same category.")
+            raise ValueError(f"One or more subcategories doesn't exist or doesn't belong in the same category. {self.subcategory_path} {self.category_id}")
 
         sub_map = {sub['_id']: sub for sub in subcategories}
         for i, sub_id in enumerate(self.subcategory_path):
@@ -164,6 +167,10 @@ class ListingRequest(BaseModel):
                     raise ValueError("Subcategories are in the wrong hierarchy order")
 
         return self
+
+class CreateListingRequest(BaseModel):
+    listing: ListingRequest
+    attributes: dict
 
 
 class AttributeRequest(BaseModel):

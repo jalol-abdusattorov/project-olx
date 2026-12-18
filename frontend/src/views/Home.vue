@@ -4,8 +4,7 @@
 
             <div class="section-header">
                 <div>
-                    <h2>Explore categories</h2>
-                    <p>Find what you're looking for</p>
+                    <h2>Categories</h2>
                 </div>
             </div>
 

@@ -116,21 +116,153 @@ def serialize_listings(listings: list):
     return listings
 
 
-def belongs_to_attribute(attribute_id: ObjectId, attributes: dict) -> bool: 
-    attr = attributes_collection.find_one({ "_id": attribute_id })
-    if not attr:
-        raise HTTPException(status_code=404, detail="Attribute not found")
+def get_applicable_attributes(subcategory_id: ObjectId) -> list[dict]:
+    applicable = {}
 
-    if attr['attributes'].keys() != attributes.keys():
-        return False
+    current = subcategories_collection.find_one({"_id": subcategory_id})
 
-    for instance, attribute_value in zip(attr['attributes'].values(), attributes.values()):
-        attr_instance = str(type(attribute_value))[8:-2]
+    if not current:
+        raise HTTPException(status_code=404, detail="Subcategory not found")
 
-        if attr_instance != instance:
-            raise HTTPException(status_code=403, detail=f"Expected instance {instance}, got {attr_instance}")
+    # Attributes belonging directly to the selected subcategory
+    own_attributes = attributes_collection.find({
+        "subcategory_id": subcategory_id,
+        "is_active": True
+    })
 
-    return True
+    for attr in own_attributes:
+        applicable[attr["key"]] = attr
+
+    # Walk through ancestors
+    parent_id = current.get("parent_id")
+
+    while parent_id:
+        parent = subcategories_collection.find_one({"_id": parent_id})
+
+        if not parent:
+            break
+
+        inherited_attributes = attributes_collection.find({
+            "subcategory_id": parent["_id"],
+            "inherit": True,
+            "is_active": True
+        })
+
+        for attr in inherited_attributes:
+            # A more specific attribute takes precedence
+            applicable.setdefault(attr["key"], attr)
+
+        parent_id = parent.get("parent_id")
+
+    return list(applicable.values())
+
+def validate_listing_attributes(
+    submitted_attributes: dict,
+    applicable_attributes: list[dict]
+):
+    definitions = {
+        attr["key"]: attr
+        for attr in applicable_attributes
+    }
+
+    # Reject unknown attributes
+    for key in submitted_attributes:
+        if key not in definitions:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Attribute '{key}' is not applicable to this subcategory"
+            )
+
+    # Validate every applicable attribute
+    for key, definition in definitions.items():
+        value = submitted_attributes.get(key)
+
+        if value is None or value == "":
+            if definition.get("required", False):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Attribute '{definition['label']}' is required"
+                )
+
+            continue
+
+        attr_type = definition["type"]
+        options = definition.get("options") or []
+
+        if attr_type == "select":
+            if not isinstance(value, str) or value not in options:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid value for '{key}'"
+                )
+
+        elif attr_type == "multi_select":
+            if (
+                not isinstance(value, list)
+                or not all(isinstance(v, str) for v in value)
+                or len(value) != len(set(value))
+                or not all(v in options for v in value)
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid values for '{key}'"
+                )
+
+        elif attr_type == "number":
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' must be a number"
+                )
+
+            if "min_value" in definition and value < definition["min_value"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' is below the minimum value"
+                )
+
+            if "max_value" in definition and value > definition["max_value"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' exceeds the maximum value"
+                )
+
+        elif attr_type == "boolean":
+            if not isinstance(value, bool):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' must be a boolean"
+                )
+
+        elif attr_type == "text":
+            if not isinstance(value, str):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' must be text"
+                )
+
+            max_length = definition.get("max_length")
+
+            if max_length and len(value) > max_length:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' exceeds the maximum length"
+                )
+
+        elif attr_type == "date":
+            if not isinstance(value, str):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' must be a date"
+                )
+
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"'{key}' must use YYYY-MM-DD format"
+                )
 
 
 def validate_filters(

@@ -15,19 +15,19 @@ const router = createRouter({
             name: "Register",
             component: () => import('../views/Register.vue'),
             props: true,
-            meta: { requiresGuest: true }
+            meta: { requiresGuest: true, hideHeader: true }
         },
         {
             path: "/login",
             name: "Login",
             component: () => import('../views/Login.vue'),
-            meta: { requiresGuest: true }
+            meta: { requiresGuest: true, hideHeader: true }
         },
         {
             path: "/logout",
             name: "Logout",
             component: () => import('../views/Logout.vue'),
-            meta: { requiresAuth: true }
+            meta: { requiresAuth: true, hideHeader: true }
         },
         {
             path: '/listings',
@@ -35,6 +35,12 @@ const router = createRouter({
             component: () => import('../views/Listings.vue'),
             meta: { requiresAuth: true },
             props: true,
+        },
+        {
+            path: '/create/listing',
+            name: 'CreateListing',
+            component: () => import('../views/createListing.vue'),
+            meta: { requiresAuth: true },
         },
         {
             path: "/:pathMatch(.*)*",

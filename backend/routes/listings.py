@@ -6,10 +6,10 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pymongo import ReturnDocument
 
-from models import ListingRequest, BuyListingRequest
+from models import CreateListingRequest, BuyListingRequest
 from mongodb import *
 from auth.services.auth_service import get_current_user_id
-from routes.route_utils import apply_filters, belongs_to_attribute, get_applicable_filters, get_global_filter_definitions, query_builder, serialize_listings, swagger_bearer_scheme, validate_filters
+from routes.route_utils import apply_filters, get_applicable_attributes, get_applicable_filters, get_global_filter_definitions, query_builder, serialize_listings, swagger_bearer_scheme, validate_filters, validate_listing_attributes
 
 
 router = APIRouter()
@@ -20,24 +20,23 @@ permission_denied_exception = HTTPException(status_code=status.HTTP_403_FORBIDDE
 # AUTHORIZED
 @router.post("/listings")
 def create_listing(
-    listing: ListingRequest,
-    attribute_id: str,
-    attributes: dict,
-    current_user: str = Depends(get_current_user_id),
+    request: CreateListingRequest,
+    current_user: str = Depends(get_current_user_id)
 ):
-    try:attribute_id = ObjectId(attribute_id)
-    except bson.errors.InvalidId: raise invalid_id_exception
+    listing = request.listing
+    attributes = request.attributes
 
     title = listing.title.strip()
-    if not title: raise HTTPException(status_code=400, detail="Title can't be empty")
-
     description = listing.description.strip()
+
+    if not title: raise HTTPException(status_code=400, detail="Title can't be empty")
     if not description: raise HTTPException(status_code=400, detail="Description can't be empty")
 
-    if not belongs_to_attribute(attribute_id, attributes):
-        raise HTTPException(status_code=403, detail="Attribute doesn't match")
-
     current_subcategory = listing.subcategory_path[-1]
+
+    applicable_attributes = get_applicable_attributes(current_subcategory)
+    validate_listing_attributes(attributes, applicable_attributes)
+
 
     expiration = dt.now(timezone.utc) + timedelta(days=listing.expires_in)
 
@@ -57,20 +56,22 @@ def create_listing(
         },
 
         "attributes": attributes,
+
         "payment": {
             "payment_method": listing.payment.payment_method,
             "price": listing.payment.price,
             "currency": listing.payment.currency,
         },
 
-        "status": "active", # --  "sold" / "expired" / "unavailable" / "rejected"
+        "status": "active",
         "views_count": 0,
 
         "buyer_id": None,
         "buyer_info": None,
         "sold_at": None,
 
-        "owner_type": listing.owner_type, # --  "Private" / "Business",
+        "owner_type": listing.owner_type,
+
         "created_at": dt.now(timezone.utc),
         "expires_at": expiration
     }
