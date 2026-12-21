@@ -317,7 +317,7 @@ def get_single_listing(
     if not listing: raise HTTPException(status_code=404, detail="Listing not found")
 
     if str(listing['seller_id']) != current_user:
-        listing = listings_collection.update_one(
+        listings_collection.update_one(
             { "_id": listing_id },
             { "$inc": { "views_count": 1 } }
         )

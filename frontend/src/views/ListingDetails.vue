@@ -164,11 +164,11 @@
                                     </strong>
 
                                     <span class="seller-contact-meta">
-                                        OLXda {{ sellerJoinDate }} beri
+                                        in OLX since {{ sellerJoinDate }}
                                     </span>
 
                                     <span class="seller-contact-meta">
-                                        Oxirgi marta {{ sellerLastActive }}
+                                        Last time {{ sellerLastActive }}
                                     </span>
                                 </div>
                             </div>
@@ -232,6 +232,17 @@
                                     <span>Uzbekistan</span>
                                 </div>
                             </div>
+
+                            <!-- Buy Button -->
+                            <button
+                                v-if="!isItUsersListing"
+                                type="button"
+                                class="buy-button"
+                                :disabled="listing.status !== 'active'"
+                                @click="openBuyModal"
+                            >
+                                {{ listing.status === 'active' ? 'Buy now' : 'Unavailable' }}
+                            </button>
                         </section>
 
                         <!-- Seller profile -->
@@ -293,39 +304,332 @@
 
                     </aside>
                 </div>
+                
+                <!-- BUY CONFIRMATION MODAL -->
+                <Teleport to="body">
+                    <div
+                        v-if="showBuyModal"
+                        class="buy-modal-overlay"
+                        @click.self="closeBuyModal"
+                    >
+                        <div
+                            class="buy-modal"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="buy-modal-title"
+                        >
+                            <!-- Header -->
+                            <div class="buy-modal-header">
+                                <h2 id="buy-modal-title">Confirm your purchase</h2>
+
+                                <button
+                                    type="button"
+                                    class="modal-close"
+                                    :disabled="purchaseLoading"
+                                    @click="closeBuyModal"
+                                >
+                                    &times;
+                                </button>
+                            </div>
+
+                            <!-- Content -->
+                            <div class="buy-modal-content">
+                                <p class="buy-modal-message">
+                                    Are you sure you want to purchase this listing?
+                                </p>
+
+                                <div class="purchase-summary">
+                                    <div class="purchase-summary-title">
+                                        {{ listing.title }}
+                                    </div>
+
+                                    <div class="purchase-summary-row">
+                                        <span>Price</span>
+                                        <strong>
+                                            {{ formattedPrice }}
+                                            {{ listing.payment?.currency || 'UZS' }}
+                                        </strong>
+                                    </div>
+
+                                    <div class="purchase-summary-row">
+                                        <span>Seller</span>
+                                        <strong>
+                                            {{ seller?.profile?.fullname || seller?.username || 'Seller' }}
+                                        </strong>
+                                    </div>
+                                </div>
+
+                                <p v-if="purchaseError" class="purchase-error">
+                                    {{ purchaseError }}
+                                </p>
+
+                                <p class="buy-modal-warning">
+                                    Please make sure the listing details are correct before
+                                    confirming.
+                                </p>
+                            </div>
+
+                            <!-- Actions -->
+                            <div class="buy-modal-actions">
+                                <button
+                                    type="button"
+                                    class="cancel-purchase-button"
+                                    :disabled="purchaseLoading"
+                                    @click="closeBuyModal"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="confirm-purchase-button"
+                                    :disabled="purchaseLoading || listing.status !== 'active'"
+                                    @click="buyListing"
+                                >
+                                    <span v-if="purchaseLoading" class="button-loader"></span>
+
+                                    {{ purchaseLoading ? 'Processing...' : 'Confirm purchase' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </Teleport>
+                
+                <Teleport to="body">
+                    <div
+                        v-if="showSuccessModal"
+                        class="buy-modal-overlay"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="purchase-success-title"
+                        @click.self="closeSuccessModal"
+                    >
+                        <div class="success-modal">
+                            <div class="success-modal-header">
+                                <div class="success-modal-icon" aria-hidden="true">✓</div>
+
+                                <div class="success-modal-heading">
+                                    <span class="success-eyebrow">Order confirmed</span>
+                                    <h2 id="purchase-success-title">Purchase Successful!</h2>
+                                </div>
+                            </div>
+
+                            <div class="success-modal-content">
+                                <div class="receipt-item">
+                                    <img
+                                        v-if="selectedImage"
+                                        :src="getImageUrl(selectedImage)"
+                                        :alt="listing?.title || 'Purchased item'"
+                                        class="receipt-thumb"
+                                    />
+
+                                    <div
+                                        v-else
+                                        class="receipt-thumb receipt-thumb--placeholder"
+                                    >
+                                        {{ listingInitial }}
+                                    </div>
+
+                                    <div class="receipt-item-info">
+                                        <div class="receipt-title">
+                                            {{ listing?.title || 'Listing' }}
+                                        </div>
+
+                                        <div class="receipt-price">
+                                            {{ formattedPrice }}
+                                            {{ listing?.payment?.currency || 'UZS' }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <dl class="receipt-meta">
+                                    <div v-if="listing?.payment?.payment_method">
+                                        <dt>Payment method</dt>
+                                        <dd>{{ listing.payment.payment_method }}</dd>
+                                    </div>
+
+                                    <div v-if="sellerName">
+                                        <dt>Seller</dt>
+                                        <dd>{{ sellerName }}</dd>
+                                    </div>
+                                </dl>
+
+                                <p class="success-next-step">
+                                    Your purchase is recorded. Reach out to the seller to
+                                    coordinate pickup or delivery.
+                                </p>
+                            </div>
+
+                            <div class="success-modal-actions">
+                                <button
+                                    type="button"
+                                    class="success-ok-button"
+                                    @click="router.back()"
+                                >
+                                    Done
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </Teleport>
             </template>
         </div>
     </div>
 </template>
 
 <script>
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useListingsStore } from '../stores/listingsStore'
-import { ref, computed, watch } from 'vue'
-import { useAuthStore } from '../stores/auth';
+import { ref, computed, watch, onMounted } from 'vue'
+import { useUsersStore } from '../stores/usersStore'
+import { useAuthStore } from '../stores/auth'
 
 export default {
     setup() {
+        const authStore = useAuthStore()
+        const usersStore = useUsersStore()
         const listingsStore = useListingsStore()
-        const route = useRoute()
 
+        const route = useRoute()
+        const router = useRouter()
+
+        // User
+        const user = ref({})
+
+        // Listing data
         const listing = ref(null)
         const seller = ref(null)
         const path = ref(null)
+
         const loading = ref(true)
         const phoneVisible = ref(false)
 
+        // Purchase modal state
+        const showBuyModal = ref(false)
+        const purchaseLoading = ref(false)
+        const purchaseError = ref(null)
+
+        // Purchase success modal
+        const showSuccessModal = ref(false)
+
+        // Listing ID
         const listingId = computed(() => {
             return route.params.listingId || null
         })
 
+        // Check whether the current user owns this listing
+        const isItUsersListing = computed(() => {
+            const currentUserId = authStore.user?.id
+            const sellerId = seller.value?._id
+
+            if (!currentUserId || !sellerId) return false
+
+            return String(currentUserId) === String(sellerId)
+        })
+
+        // Open purchase confirmation modal
+        const openBuyModal = () => {
+            if (
+                listing.value?.status !== 'active' ||
+                isItUsersListing.value
+            ) {
+                return
+            }
+
+            purchaseError.value = null
+            showBuyModal.value = true
+        }
+
+        // Close purchase confirmation modal
+        const closeBuyModal = () => {
+            if (purchaseLoading.value) return
+
+            showBuyModal.value = false
+            purchaseError.value = null
+        }
+
+        // Close success modal
+        const closeSuccessModal = () => {
+            showSuccessModal.value = false
+        }
+
+        // Purchase listing
+        const buyListing = async () => {
+            if (
+                listing.value?.status !== 'active' ||
+                isItUsersListing.value ||
+                purchaseLoading.value
+            ) {
+                return
+            }
+
+            purchaseLoading.value = true
+            purchaseError.value = null
+
+            try {
+                const credentials = {
+                    fullname: user.value?.profile?.fullname,
+                    email: authStore.user?.email,
+                    phone: user.value?.profile?.phone
+                }
+
+                // Ensure all required buyer information exists
+                if (
+                    !credentials.fullname ||
+                    !credentials.email ||
+                    !credentials.phone
+                ) {
+                    purchaseError.value =
+                        'Your account information is incomplete. Please check your profile.'
+
+                    return
+                }
+
+                const data = await listingsStore.buyListing(
+                    listingId.value,
+                    credentials
+                )
+
+                // Only show success if the backend confirms the purchase
+                if (!data?.ok) {
+                    purchaseError.value =
+                        'Purchase could not be completed.'
+
+                    return
+                }
+
+                showBuyModal.value = false
+                purchaseError.value = null
+                showSuccessModal.value = true
+
+            } catch (exc) {
+                const detail = exc.response?.data?.detail
+
+                purchaseError.value =
+                    typeof detail === 'string'
+                        ? detail
+                        : 'Something went wrong. Please try again.'
+
+            } finally {
+                purchaseLoading.value = false
+            }
+        }
+
+        // Fetch listing details
         const fetchDetails = async () => {
             listing.value = null
             seller.value = null
             path.value = null
+
             phoneVisible.value = false
-            loading.value = true
             selectedImageIndex.value = 0
+
+            // Reset modal state when navigating to another listing
+            showBuyModal.value = false
+            showSuccessModal.value = false
+            purchaseError.value = null
+
+            loading.value = true
 
             if (!listingId.value) {
                 loading.value = false
@@ -333,17 +637,45 @@ export default {
             }
 
             try {
-                const data = await listingsStore.listingDetails(listingId.value)
+                const data = await listingsStore.listingDetails(
+                    listingId.value
+                )
 
                 if (data?.ok) {
                     listing.value = data.listing
                     seller.value = data.seller
                     path.value = data.path
                 }
+
             } catch (exc) {
-                console.error('Failed to fetch listing details:', exc)
+                console.error(
+                    'Failed to fetch listing details:',
+                    exc
+                )
+
             } finally {
                 loading.value = false
+            }
+        }
+
+        // Fetch current user's information
+        const getUserDetails = async () => {
+            const userId = authStore.user?.id
+
+            if (!userId) return
+
+            try {
+                const data = await usersStore.fetchUserInfo(userId)
+
+                if (!data?.ok) return
+
+                user.value = data.user || {}
+
+            } catch (exc) {
+                console.error(
+                    'Failed to fetch user details:',
+                    exc
+                )
             }
         }
 
@@ -355,6 +687,7 @@ export default {
 
             return new Intl.NumberFormat('en-US').format(price)
         })
+
         // Listing location
         const locationText = computed(() => {
             if (!listing.value?.location) {
@@ -363,28 +696,31 @@ export default {
 
             const { city, district } = listing.value.location
 
-            return [district, city].filter(Boolean).join(', ')
+            return [district, city]
+                .filter(Boolean)
+                .join(', ')
         })
+
         // Listing creation date
         const formattedDate = computed(() => {
             if (!listing.value?.created_at) return ''
 
-            return new Date(listing.value.created_at).toLocaleDateString(
-                'en-US',
-                {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric'
-                }
-            )
+            return new Date(
+                listing.value.created_at
+            ).toLocaleDateString('en-US', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            })
         })
+
         // Attribute badges
         const attributeBadges = computed(() => {
             if (!listing.value) return []
 
             const badges = []
 
-            // Owner type is stored separately from listing.attributes
+            // Owner type is stored separately
             if (listing.value.owner_type) {
                 badges.push({
                     label: 'Owner type',
@@ -405,7 +741,6 @@ export default {
                     return
                 }
 
-                // Convert snake_case into readable labels
                 const label = key
                     .replace(/_/g, ' ')
                     .replace(/\b\w/g, char => char.toUpperCase())
@@ -428,6 +763,7 @@ export default {
 
             return badges
         })
+
         // Seller phone
         const formattedPhone = computed(() => {
             const phone = seller.value?.profile?.phone
@@ -436,7 +772,10 @@ export default {
 
             const digits = phone.replace(/\D/g, '')
 
-            if (digits.length === 12 && digits.startsWith('998')) {
+            if (
+                digits.length === 12 &&
+                digits.startsWith('998')
+            ) {
                 return `+${digits.slice(0, 3)} ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`
             }
 
@@ -449,31 +788,54 @@ export default {
 
             return fullname?.charAt(0)?.toUpperCase() || 'S'
         })
+
+        // Listing initial for receipt placeholder
+        const listingInitial = computed(() => {
+            return listing.value?.title
+                ?.trim()
+                ?.charAt(0)
+                ?.toUpperCase() || 'L'
+        })
+
+        // Seller name
+        const sellerName = computed(() => {
+            return (
+                seller.value?.profile?.fullname ||
+                seller.value?.username ||
+                ''
+            )
+        })
+
         // Seller location
         const sellerLocation = computed(() => {
             if (!seller.value?.location) return ''
 
             const { district, city } = seller.value.location
 
-            return [district, city].filter(Boolean).join(', ')
+            return [district, city]
+                .filter(Boolean)
+                .join(', ')
         })
+
         // Seller registration date
         const sellerJoinDate = computed(() => {
             if (!seller.value?.created_at) return ''
 
-            return new Date(seller.value.created_at).toLocaleDateString(
-                'en-US',
-                {
-                    month: 'long',
-                    year: 'numeric'
-                }
-            )
+            return new Date(
+                seller.value.created_at
+            ).toLocaleDateString('en-US', {
+                month: 'long',
+                year: 'numeric'
+            })
         })
+
         // Seller last active
         const sellerLastActive = computed(() => {
             const lastActive = seller.value?.last_active
 
-            if (!lastActive) return 'ma’lumot mavjud emas'
+            if (!lastActive) {
+                return "information doesn't exist"
+            }
 
             return new Date(lastActive).toLocaleString('uz-UZ', {
                 day: 'numeric',
@@ -483,47 +845,86 @@ export default {
             })
         })
 
+        // Image gallery
         const selectedImageIndex = ref(0)
+
         const selectedImage = computed(() => {
-            return listing.value?.images?.[selectedImageIndex.value] || null
+            return (
+                listing.value?.images?.[selectedImageIndex.value] ||
+                null
+            )
         })
+
         const getImageUrl = (image) => {
             if (!image) return ''
 
-            // Already a complete URL
-            if (image.startsWith('http://') || image.startsWith('https://')) {
+            if (
+                image.startsWith('http://') ||
+                image.startsWith('https://')
+            ) {
                 return image
             }
 
-            // Relative URL from FastAPI
             return `http://localhost:8000${image}`
         }
 
+        // Watch listing ID
         watch(
             listingId,
             fetchDetails,
             { immediate: true }
         )
 
+        // Load current user
+        onMounted(() => {
+            getUserDetails()
+        })
+
         return {
+            // Data
+            user,
             listing,
             seller,
+            path,
             listingId,
             loading,
-            phoneVisible,
+
+            // Listing information
             formattedPrice,
             locationText,
             formattedDate,
             attributeBadges,
+
+            // Seller information
             sellerInitial,
+            sellerName,
             formattedPhone,
             sellerLocation,
             sellerJoinDate,
             sellerLastActive,
-            path,
+            phoneVisible,
+
+            // Image gallery
             selectedImageIndex,
             selectedImage,
+            listingInitial,
             getImageUrl,
+
+            // Purchase
+            buyListing,
+            showBuyModal,
+            purchaseLoading,
+            purchaseError,
+            openBuyModal,
+            closeBuyModal,
+            isItUsersListing,
+
+            // Success modal
+            showSuccessModal,
+            closeSuccessModal,
+
+            // Router
+            router
         }
     }
 }
@@ -540,6 +941,38 @@ export default {
 .page-container {
     width: min(1180px, calc(100% - 40px));
     margin: 0 auto;
+}
+
+/* Buy Button */
+.buy-button {
+    width: 100%;
+    margin-top: 22px;
+    padding: 15px 20px;
+
+    border: none;
+    border-radius: 6px;
+
+    background: #002f34;
+    color: #ffffff;
+
+    font-size: 16px;
+    font-weight: 700;
+
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+
+    &:hover:not(:disabled) {
+        background: #00464c;
+    }
+
+    &:active:not(:disabled) {
+        transform: scale(0.98);
+    }
+
+    &:disabled {
+        background: #aab5b5;
+        cursor: not-allowed;
+    }
 }
 
 /* Breadcrumb */
@@ -720,6 +1153,234 @@ export default {
     font-size: 12px;
 }
 
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
+}
+
+/* PURCHASE SUCCESS MODAL */
+.success-modal {
+    width: 100%;
+    padding-bottom: 30px;
+    max-width: 480px;
+    background: #ffffff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0, 25, 28, 0.24);
+    animation: modal-appear 0.22s ease;
+}
+
+.success-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 24px;
+    background: linear-gradient(180deg, #f3faf6 0%, #ffffff 100%);
+    border-bottom: 1px solid #edf0f0;
+
+    h2 {
+        margin: 2px 0 0;
+        font-size: 19px;
+        font-weight: 800;
+        color: #002f34;
+    }
+}
+
+.success-eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #087443;
+}
+
+.success-modal-icon {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #e5f7ed;
+    color: #087443;
+    font-size: 20px;
+    font-weight: 800;
+    animation: badge-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.success-modal-content {
+    padding: 20px 24px;
+}
+
+.receipt-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    background: #f5f8f8;
+    border: 1px solid #e5eeee;
+    border-radius: 8px;
+}
+
+.receipt-thumb {
+    width: 58px;
+    height: 58px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    object-fit: cover;
+    background: #e5eeee;
+
+    &--placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        font-weight: 700;
+        color: #002f34;
+    }
+}
+
+.receipt-item-info {
+    min-width: 0;
+}
+
+.receipt-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #002f34;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.receipt-price {
+    margin-top: 4px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #087443;
+}
+
+.receipt-meta {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border: 1px dashed #dce4e4;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 13px;
+    }
+
+    dt {
+        color: #788586;
+    }
+
+    dd {
+        margin: 0;
+        font-weight: 600;
+        color: #002f34;
+        text-align: right;
+        text-transform: capitalize;
+    }
+}
+
+.receipt-ref {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    text-transform: none !important;
+}
+
+.success-next-step {
+    margin: 16px 0 0;
+    color: #526667;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.success-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 24px;
+    background: #fafcfc;
+    border-top: 1px solid #edf0f0;
+}
+
+.secondary-modal-button,
+.success-ok-button {
+    min-height: 42px;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.secondary-modal-button {
+    border: 1px solid #dce4e4;
+    background: #ffffff;
+    color: #002f34;
+
+    &:hover {
+        background: #f1f5f5;
+    }
+}
+
+.success-ok-button {
+    border: none;
+    background: #002f34;
+    color: #ffffff;
+
+    &:hover {
+        background: #00464c;
+    }
+}
+
+@keyframes badge-pop {
+    0% {
+        transform: scale(0.6);
+        opacity: 0;
+    }
+    70% {
+        transform: scale(1.08);
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@media (max-width: 480px) {
+    .success-modal-header,
+    .success-modal-content,
+    .success-modal-actions {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+
+    .success-modal-actions {
+        flex-direction: column-reverse;
+
+        button {
+            width: 100%;
+        }
+    }
+}
+
 /* Listing title */
 .listing-heading h1 {
     margin: 0;
@@ -768,6 +1429,256 @@ export default {
     margin: 0;
     color: #788586;
     font-size: 14px;
+}
+
+/* BUY CONFIRMATION MODAL */
+.buy-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: rgba(0, 25, 28, 0.6);
+    backdrop-filter: blur(3px);
+}
+
+.buy-modal {
+    width: 100%;
+    max-width: 460px;
+
+    background: #ffffff;
+    border-radius: 10px;
+
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+
+    animation: modal-appear 0.2s ease;
+}
+
+@keyframes modal-appear {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Header */
+.buy-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 22px 24px;
+
+    border-bottom: 1px solid #edf0f0;
+
+    h2 {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 700;
+        color: #002f34;
+    }
+}
+
+.modal-close {
+    width: 32px;
+    height: 32px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: none;
+    border-radius: 5px;
+
+    background: transparent;
+    color: #788586;
+
+    font-size: 25px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: #f1f5f5;
+        color: #002f34;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}
+
+/* Content */
+.buy-modal-content {
+    padding: 24px;
+}
+
+.buy-modal-message {
+    margin: 0 0 20px;
+
+    color: #526667;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.purchase-summary {
+    padding: 17px;
+
+    background: #f5f8f8;
+    border: 1px solid #e5eeee;
+    border-radius: 7px;
+}
+
+.purchase-summary-title {
+    margin-bottom: 16px;
+
+    color: #002f34;
+    font-size: 15px;
+    font-weight: 700;
+
+    overflow-wrap: anywhere;
+}
+
+.purchase-summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+
+    gap: 15px;
+
+    & + & {
+        margin-top: 12px;
+    }
+
+    span {
+        color: #788586;
+        font-size: 13px;
+    }
+
+    strong {
+        color: #002f34;
+        font-size: 13px;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+}
+
+.buy-modal-warning {
+    margin: 18px 0 0;
+
+    color: #788586;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.purchase-error {
+    margin: 16px 0 0;
+    padding: 11px 13px;
+
+    border-radius: 5px;
+
+    background: #feeceb;
+    color: #b42318;
+
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Actions */
+.buy-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+
+    padding: 18px 24px;
+
+    border-top: 1px solid #edf0f0;
+}
+
+.cancel-purchase-button,
+.confirm-purchase-button {
+    min-height: 42px;
+    padding: 10px 17px;
+
+    border-radius: 5px;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.cancel-purchase-button {
+    border: 1px solid #dce4e4;
+    background: #ffffff;
+    color: #526667;
+
+    &:hover:not(:disabled) {
+        background: #f5f8f8;
+    }
+}
+
+.confirm-purchase-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+
+    border: none;
+    background: #002f34;
+    color: #ffffff;
+
+    &:hover:not(:disabled) {
+        background: #00464c;
+    }
+}
+
+.cancel-purchase-button:disabled,
+.confirm-purchase-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Loading spinner */
+.button-loader {
+    width: 15px;
+    height: 15px;
+
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+
+    animation: spin 0.7s linear infinite;
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+    .buy-modal-header {
+        padding: 18px;
+    }
+
+    .buy-modal-content {
+        padding: 18px;
+    }
+
+    .buy-modal-actions {
+        padding: 15px 18px;
+    }
+
+    .buy-modal-actions button {
+        flex: 1;
+        padding: 10px;
+    }
 }
 
 /* Description */

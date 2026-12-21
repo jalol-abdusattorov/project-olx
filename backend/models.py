@@ -331,4 +331,5 @@ class UserEditRequest(BaseModel):
 
 class BuyListingRequest(BaseModel):
     fullname: str = Field(min_length=2, max_length=80)
+    email: str = Field(min_length=4, max_length=50)
     phone: str = Field(min_length=7, max_length=20)
