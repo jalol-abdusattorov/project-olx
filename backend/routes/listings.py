@@ -18,6 +18,7 @@ from uuid import uuid4
 from fastapi import File, Form, UploadFile
 from PIL import Image, UnidentifiedImageError
 
+
 UPLOAD_DIR = Path("static/listings")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -311,14 +312,15 @@ def get_single_listing(
         raise invalid_id_exception
 
     # 1. Listing
-    listing = listings_collection.find_one_and_update(
-        { "_id": listing_id },
-        { "$inc": { "views_count": 1 } },
-        return_document=ReturnDocument.AFTER
-    )
 
-    if not listing:
-        raise HTTPException(status_code=404, detail="Listing not found")
+    listing = listings_collection.find_one({ "_id": listing_id })
+    if not listing: raise HTTPException(status_code=404, detail="Listing not found")
+
+    if str(listing['seller_id']) != current_user:
+        listing = listings_collection.update_one(
+            { "_id": listing_id },
+            { "$inc": { "views_count": 1 } }
+        )
 
     listing['_id'] = str(listing['_id'])
     listing['seller_id'] = str(listing['seller_id'])
@@ -330,7 +332,6 @@ def get_single_listing(
 
     # 2. Seller info
     projectory = {
-        "_id": 0,
         "username": 1,
         "profile": 1,
         "location": 1,
@@ -338,6 +339,7 @@ def get_single_listing(
     }
     seller = users_collection.find_one({ "_id": ObjectId(listing['seller_id']) }, projectory)
     if not seller: raise HTTPException(status_code=404, detail="Seller not found")
+    seller['_id'] = str(seller['_id'])
 
     # 3. Path
     subcategory = subcategories_collection.find_one({ "_id": ObjectId(listing['current_subcategory']) })
@@ -382,6 +384,110 @@ def reject_listing(
     return {
         "ok": True,
         "update": "Updated successfuly" if updated.modified_count == 1 else f"Updated {updated.modified_count}, something went wrong"
+    }
+
+
+# AUTHORIZED
+@router.put("/listings/enable-listing/{listing_id}")
+def enable_listing(
+    listing_id: str,
+    current_user: str = Depends(get_current_user_id)
+):
+    try:
+        listing_id = ObjectId(listing_id)
+        uid = ObjectId(current_user)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    listing = listings_collection.find_one_and_update(
+        {
+            "_id": listing_id,
+            "seller_id": uid,
+            "status": "inactive"
+        },
+        {
+            "$set": {
+                "status": "active"
+            }
+        }
+    )
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    return {
+        "ok": True,
+        "listing_id": str(listing_id),
+    }
+
+# AUTHORIZED
+@router.put("/listings/disable-listing/{listing_id}")
+def disable_listing(
+    listing_id: str,
+    current_user: str = Depends(get_current_user_id)
+):
+    try:
+        listing_id = ObjectId(listing_id)
+        uid = ObjectId(current_user)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    listing = listings_collection.find_one_and_update(
+        {
+            "_id": listing_id,
+            "seller_id": uid,
+            "status": "active"
+        },
+        {
+            "$set": {
+                "status": "inactive"
+            }
+        }
+    )
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    return {
+        "ok": True,
+        "listing_id": str(listing_id),
+    }
+
+
+# AUTHORIZED
+@router.put("/listings/extend-listing/{listing_id}")
+def extend_listing(
+    listing_id: str,
+    extending_days: int = Query(7, ge=7),
+    current_user: str = Depends(get_current_user_id),
+):
+    try:
+        listing_id = ObjectId(listing_id)
+        uid = ObjectId(current_user)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    # Listing
+    query = { "_id": listing_id, "seller_id": uid, "status": "expired" }
+
+    listing = listings_collection.find_one(query)
+    if not listing: raise HTTPException(status_code=404, detail="Listing not found")
+
+    # Expiration
+    now = dt.now(timezone.utc)
+    current_expiration = listing["expires_at"]
+
+    if current_expiration.tzinfo is None:
+        current_expiration = current_expiration.replace(tzinfo=timezone.utc)
+
+    base_date = max(now, current_expiration)
+    extended_date = base_date + timedelta(days=extending_days)
+
+    # Update
+    listings_collection.update_one(query, { "$set": { "status": "active", "expires_at": extended_date } })
+
+    return {
+        "ok": True,
+        "listing_id": str(listing_id),
+        "extended_date": extended_date,
     }
 
 

@@ -74,12 +74,144 @@ export const useListingsStore = defineStore('useListingsStore', () => {
         }
     }
 
-    async function createListing(payload) {
+    async function createListing(formData) {
         loading.value = true
         error.value = null
 
         try {
-            const response = await api.post('/listings', payload)
+            const response = await api.post('/listings', formData)
+            const data = response.data
+
+            return data
+        } catch (exc) {
+            const detail = exc.response?.data?.detail
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n")
+            } else if (typeof detail === "string") {
+                error.value = detail
+            } else {
+                error.value = "Something went wrong."
+            }
+
+            throw exc
+
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function listingDetails(listingId) {
+        loading.value = true
+        error.value = null
+
+        try {
+            const response = await api.get(`/listings/${listingId}`)
+            const data = response.data
+
+            return data
+        } catch (exc) {
+            const detail = exc.response?.data?.detail
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n")
+            } else if (typeof detail === "string") {
+                error.value = detail
+            } else {
+                error.value = "Something went wrong."
+            }
+
+            throw exc
+
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function enableListing(listingId) {
+        loading.value = true
+        error.value = null
+
+        try {
+            const response = await api.put(`/listings/enable-listing/${listingId}`)
+            const data = response.data
+
+            return data
+        } catch (exc) {
+            const detail = exc.response?.data?.detail
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n")
+            } else if (typeof detail === "string") {
+                error.value = detail
+            } else {
+                error.value = "Something went wrong."
+            }
+
+            throw exc
+
+        } finally {
+            loading.value = false
+        }
+    }
+    async function disableListing(listingId) {
+        loading.value = true
+        error.value = null
+
+        try {
+            const response = await api.put(`/listings/disable-listing/${listingId}`)
+            const data = response.data
+
+            return data
+        } catch (exc) {
+            const detail = exc.response?.data?.detail
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n")
+            } else if (typeof detail === "string") {
+                error.value = detail
+            } else {
+                error.value = "Something went wrong."
+            }
+
+            throw exc
+
+        } finally {
+            loading.value = false
+        }
+    }
+    async function extendListing(listingId, extendingDays) {
+        loading.value = true
+        error.value = null
+
+        try {
+            const response = await api.put(`/listings/extend-listing/${listingId}`, null, { params: { extending_days: extendingDays } })
+            const data = response.data
+
+            return data
+        } catch (exc) {
+            const detail = exc.response?.data?.detail
+
+            if (Array.isArray(detail)) {
+                error.value = detail.map(err => err.msg).join("\n")
+            } else if (typeof detail === "string") {
+                error.value = detail
+            } else {
+                error.value = "Something went wrong."
+            }
+
+            throw exc
+
+        } finally {
+            loading.value = false
+        }
+    }
+    async function deleteListing(listingId) {
+        loading.value = true
+        error.value = null
+
+        try {
+            const response = await api.delete(`/listings/${listingId}`)
             const data = response.data
 
             return data
@@ -107,5 +239,11 @@ export const useListingsStore = defineStore('useListingsStore', () => {
         fetchListings,
         fetchListingsGC,
         createListing,
+        listingDetails,
+
+        enableListing,
+        disableListing,
+        extendListing,
+        deleteListing
     }
 })

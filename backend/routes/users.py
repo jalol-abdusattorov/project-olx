@@ -2,14 +2,14 @@ from datetime import datetime as dt, timedelta, timezone
 from typing import Annotated
 from bson import ObjectId
 import bson
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pymongo.errors import DuplicateKeyError
 
 from auth.models.token import Token
 from models import UserEditRequest, UserRequest
 from mongodb import *
 from auth.utils.auth_utils import get_password_hash
-from routes.route_utils import swagger_bearer_scheme, validate_user_registration
+from routes.route_utils import serialize_listings, swagger_bearer_scheme, validate_user_registration
 from auth.services.auth_service import create_access_token, get_current_user_id
 
 
@@ -144,4 +144,58 @@ def delete_user_account(
     return {
         "ok": True,
         "message": f"Updated {update.modified_count} documents (listings)" if update.modified_count >= 1 else f"Updated {update.modified_count} document (listing), something went wrong"
+    }
+
+
+# AUTHORIZED
+@router.get("/users/account/listings")
+def get_users_listings(
+    limit: int = Query(20, ge=1, le=100),
+    skip: int = Query(0, ge=0),
+    current_user: str = Depends(get_current_user_id)
+):
+    try:
+        oid = ObjectId(current_user)
+    except bson.errors.InvalidId:
+        raise invalid_id_exception
+
+    query = { "seller_id": oid }
+
+    cursor = (
+        listings_collection.find(query)
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(limit)
+    )
+
+    listings = list(cursor)
+    total = listings_collection.count_documents(query)
+
+    query['status'] = "active"
+    active_count = listings_collection.count_documents(query)
+
+    query['status'] = "inactive"
+    inactive_count = listings_collection.count_documents(query)
+
+    query['status'] = "expired"
+    expired_count = listings_collection.count_documents(query)
+
+    query['status'] = "rejected"
+    rejected_count = listings_collection.count_documents(query)
+
+    query['status'] = "sold"
+    sold_count = listings_collection.count_documents(query)
+
+    return {
+        "ok": True,
+        "count": total,
+
+        "active_count": active_count,
+        "inactive_count": inactive_count,
+        "expired_count": expired_count,
+        "rejected_count": rejected_count,
+        "sold_count": sold_count,
+
+        "total": len(listings),
+        "listings": serialize_listings(listings, keep_buyer=True),
     }

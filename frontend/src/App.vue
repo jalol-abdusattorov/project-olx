@@ -1,6 +1,7 @@
 <template>
     <div id="app" class="app-shell">
         <AppHeader v-if="!hideHeader" />
+
         <div class="page-content" :class="{ 'no-header': hideHeader }">
             <router-view />
         </div>
@@ -15,7 +16,7 @@ import AppHeader from './components/appHeader.vue'
 export default {
     name: 'App',
     components: {
-        AppHeader
+        AppHeader,
     },
     setup() {
         const route = useRoute()

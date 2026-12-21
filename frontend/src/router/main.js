@@ -43,6 +43,24 @@ const router = createRouter({
             meta: { requiresAuth: true },
         },
         {
+            path: '/listing/:listingId',
+            name: 'ListingDetails',
+            component: () => import('../views/ListingDetails.vue'),
+            meta: { requiresAuth: true },
+        },
+        {
+            path: '/user/listings',
+            name: 'UserListings',
+            component: () => import('../views/UserListings.vue'),
+            meta: { requiresAuth: true },
+        },
+        {
+            path: '/user/profile',
+            name: 'UserProfile',
+            component: () => import('../views/UserProfile.vue'),
+            meta: { requiresAuth: true },
+        },
+        {
             path: "/:pathMatch(.*)*",
             name: "NotFound",
             component: () => import('../views/NotFound.vue')

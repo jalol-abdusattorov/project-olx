@@ -101,14 +101,15 @@ def validate_user_registration(user):
 
     return user
 
-def serialize_listings(listings: list):
+def serialize_listings(listings: list, keep_buyer: bool | None = None):
     for listing in listings:
         listing['_id'] = str(listing['_id'])
         listing['seller_id'] = str(listing['seller_id'])
         listing['category'] = str(listing['category'])
         listing['current_subcategory'] = str(listing['current_subcategory'])
-        del listing['buyer_id']
-        del listing['buyer_info']
+        if not keep_buyer:
+            del listing['buyer_id']
+            del listing['buyer_info']
 
         if 'subcategory_path' in listing:
             listing['subcategory_path'] = [str(i) for i in listing['subcategory_path']]

@@ -401,10 +401,11 @@
                 </div>
 
                 <!-- LISTINGS -->
-                <ListingsComponent :listings="listings" />
-
+                <ListingsComponent
+                    :listings="listings"
+                    @select="listingSelected($event)"
+                />
             </section>
-
         </div>
     </div>
 </template>
@@ -447,7 +448,6 @@ export default {
         const total = ref(null)
 
         const filters = ref({})
-
         const initializeFilterValues = () => {
             const allFilters = [
                 ...filtersStore.globalFilters,
@@ -720,6 +720,16 @@ export default {
             { immediate: true }
         )
 
+        const listingSelected = (data) => {
+            router.push({
+                name: "ListingDetails",
+                params: {
+                    listingId: data._id
+                }
+            })
+        }
+
+        
         onMounted(() => {
             fetchGlobalCategories()
         })
@@ -746,6 +756,7 @@ export default {
             filters,
             applyFilters,
             resetFilters,
+            listingSelected,
         }
     }
 }

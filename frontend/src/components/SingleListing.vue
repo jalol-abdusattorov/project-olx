@@ -3,25 +3,20 @@
         class="listing-row"
         @click="$emit('select', listing)"
     >
-        <!-- LEFT THUMBNAIL -->
-        <!-- <div class="listing-row__media">
+        <!-- LEFT: THUMBNAIL -->
+        <div class="listing-row__media">
             <img
-                v-if="thumbnailUrl"
-                :src="thumbnailUrl"
+                v-if="thumbnailUrl && !imageError"
+                :src="getImageUrl(thumbnailUrl)"
                 :alt="listing.title || 'Listing image'"
                 class="listing-row__img"
+                @error="imageError = true"
             />
-            <div v-else class="listing-row__placeholder">
-                <span>{{ initials }}</span>
-            </div>
 
-            <span
-                v-if="listing.status === 'active'"
-                class="listing-row__badge"
-            >
-                ACTIVE
-            </span>
-        </div> -->
+            <div v-else class="listing-row__placeholder">
+                {{ initials }}
+            </div>
+        </div>
 
         <!-- MIDDLE DETAILS -->
         <div class="listing-row__body">
@@ -75,6 +70,27 @@ export default {
         }
     },
     emits: ['select'],
+    data() {
+        return {
+            imageError: false
+        }
+    },
+    watch: {
+        thumbnailUrl() {
+            this.imageError = false
+        }
+    },
+    methods: {
+        getImageUrl(image) {
+            if (!image) return ''
+
+            if (image.startsWith('http://') || image.startsWith('https://')) {
+                return image
+            }
+
+            return `http://localhost:8000${image}`
+        }
+    },
     computed: {
         thumbnailUrl() {
             if (Array.isArray(this.listing?.images) && this.listing.images.length) {

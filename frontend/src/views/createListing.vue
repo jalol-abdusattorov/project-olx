@@ -74,6 +74,63 @@
                         </button>
                     </div>
 
+                    <!-- Image Upload -->
+                    <div class="form-group">
+                        <label class="form-label">Photos</label>
+
+                        <div
+                            class="image-upload-area"
+                            :class="{ 'is-dragging': isDragging }"
+                            @click="openImagePicker"
+                            @dragover.prevent="isDragging = true"
+                            @dragleave.prevent="isDragging = false"
+                            @drop.prevent="handleImageDrop"
+                        >
+                            <input
+                                ref="imageInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                multiple
+                                hidden
+                                @change="handleImageChange"
+                            />
+
+                            <div class="image-upload-content">
+                                <span class="image-upload-icon">＋</span>
+                                <strong>Click or drag images here</strong>
+                                <span>JPEG, PNG or WebP · Maximum 5 MB each</span>
+                                <span>{{ selectedImages.length }}/8 images selected</span>
+                            </div>
+                        </div>
+
+                        <div v-if="imageError" class="image-upload-error">
+                            {{ imageError }}
+                        </div>
+
+                        <div v-if="selectedImages.length" class="image-preview-grid">
+                            <div
+                                v-for="(image, index) in selectedImages"
+                                :key="image.id"
+                                class="image-preview"
+                            >
+                                <img :src="image.preview" :alt="`Listing image ${index + 1}`" />
+
+                                <span v-if="index === 0" class="image-main-badge">
+                                    Main photo
+                                </span>
+
+                                <button
+                                    type="button"
+                                    class="image-remove-btn"
+                                    aria-label="Remove image"
+                                    @click.stop="removeImage(index)"
+                                >
+                                    ×
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Description Textarea -->
                     <div class="form-group">
                         <label class="form-label" for="listing-description">Description *</label>
@@ -336,7 +393,7 @@
 </template>
 
 <script>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAttributesStore } from '../stores/attributesStore';
 import { useCategoriesStore } from '../stores/categoriesStore';
@@ -456,6 +513,75 @@ export default {
                 console.error(exc)
             }
         }
+
+        // Image uploader
+        const imageInput = ref(null)
+        const selectedImages = ref([])
+        const isDragging = ref(false)
+        const imageError = ref('')
+
+        const MAX_IMAGES = 8
+        const MAX_IMAGE_SIZE = 5 * 1024 * 1024
+
+        const allowedImageTypes = [
+            'image/jpeg',
+            'image/png',
+            'image/webp'
+        ]
+
+        const openImagePicker = () => {
+            imageInput.value?.click()
+        }
+        const addImages = (files) => {
+            imageError.value = ''
+
+            const incomingFiles = Array.from(files)
+
+            for (const file of incomingFiles) {
+                if (selectedImages.value.length >= MAX_IMAGES) {
+                    imageError.value = `You can upload a maximum of ${MAX_IMAGES} images.`
+                    break
+                }
+
+                if (!allowedImageTypes.includes(file.type)) {
+                    imageError.value = `${file.name} is not a supported image format.`
+                    continue
+                }
+
+                if (file.size > MAX_IMAGE_SIZE) {
+                    imageError.value = `${file.name} exceeds the 5 MB size limit.`
+                    continue
+                }
+
+                selectedImages.value.push({
+                    id: `${Date.now()}-${Math.random()}`,
+                    file,
+                    preview: URL.createObjectURL(file)
+                })
+            }
+        }
+        const handleImageChange = (event) => {
+            addImages(event.target.files)
+
+            // Allows selecting the same file again after removing it.
+            event.target.value = ''
+        }
+        const handleImageDrop = (event) => {
+            isDragging.value = false
+            addImages(event.dataTransfer.files)
+        }
+        const removeImage = (index) => {
+            const image = selectedImages.value[index]
+
+            URL.revokeObjectURL(image.preview)
+
+            selectedImages.value.splice(index, 1)
+        }
+        onBeforeUnmount(() => {
+            selectedImages.value.forEach(image => {
+                URL.revokeObjectURL(image.preview)
+            })
+        })
 
         const selectedCategoryPath = ref([])
         const isCategoryModalOpen = ref(false)
@@ -607,20 +733,30 @@ export default {
                     currency: currency.value
                 }
 
-                const payload = {
-                    listing: {
-                        title: title.value,
-                        description: description.value,
-                        category_id: globalCategoryId.value,
-                        subcategory_path: path.value,
-                        location: location.value,
-                        payment: payment,
-                        owner_type: owner_type.value,
-                    },
-                    attributes: getAttributePayload()
+                const formData = new FormData()
+
+                const listingData = {
+                    title: title.value,
+                    description: description.value,
+                    category_id: globalCategoryId.value,
+                    subcategory_path: path.value,
+                    location: location.value,
+                    payment,
+                    owner_type: owner_type.value
                 }
 
-                const data = await listingsStore.createListing(payload)
+                formData.append('listing_json', JSON.stringify(listingData))
+
+                formData.append(
+                    'attributes_json',
+                    JSON.stringify(getAttributePayload())
+                )
+
+                selectedImages.value.forEach(image => {
+                    formData.append('images', image.file)
+                })
+
+                const data = await listingsStore.createListing(formData)
 
                 if (!data?.ok) {
                     error.value = "Couldn't create your listing. Please try again."
@@ -674,7 +810,15 @@ export default {
             isConfirmationModalOpen,
             isSuccessModalOpen,
             confirmCreateListing,
-            handleSuccessConfirm
+            handleSuccessConfirm,
+            imageInput,
+            selectedImages,
+            isDragging,
+            imageError,
+            openImagePicker,
+            handleImageChange,
+            handleImageDrop,
+            removeImage,
         }
     }
 }
@@ -803,6 +947,111 @@ export default {
     justify-content: space-between;
     font-size: 12px;
     color: #406367;
+}
+
+/* Image uploader */
+.image-upload-area {
+    border: 2px dashed #a9babb;
+    border-radius: 6px;
+    padding: 30px 20px;
+    background: #f8fafa;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.image-upload-area:hover,
+.image-upload-area.is-dragging {
+    border-color: #002f34;
+    background: #edf4f4;
+}
+
+.image-upload-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    text-align: center;
+}
+
+.image-upload-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #e5eeee;
+    color: #002f34;
+    font-size: 28px;
+}
+
+.image-upload-content strong {
+    font-size: 15px;
+    color: #002f34;
+}
+
+.image-upload-content span {
+    font-size: 12px;
+    color: #6b8588;
+}
+
+.image-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.image-preview {
+    height: 120px;
+    position: relative;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #f0f2f2;
+    border: 1px solid #dce5e5;
+}
+
+.image-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.image-main-badge {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 4px 7px;
+    border-radius: 3px;
+    background: #002f34;
+    color: white;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.image-remove-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 25px;
+    height: 25px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    font-size: 19px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.image-remove-btn:hover {
+    background: #c82333;
+}
+
+.image-upload-error {
+    color: #c82333;
+    font-size: 13px;
+    margin-top: 8px;
 }
 
 /* Payment Row */
