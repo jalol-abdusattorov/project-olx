@@ -353,6 +353,21 @@
 
             </section>
 
+            <!-- SEARCH BAR -->
+            <section class="search-section">
+                <div class="search-wrapper">
+                    <span class="search-icon">⌕</span>
+
+                    <input
+                        type="search"
+                        v-model="search"
+                        @input="handleSearchInput"
+                        placeholder="What are you looking for..."
+                        aria-label="Search listings"
+                    >
+                </div>
+            </section>
+
             <!-- LISTINGS SECTION + PAGINATION -->
             <section
                 class="listings-section"
@@ -412,7 +427,7 @@
 
 
 <script>
-import { onMounted, ref, computed, watch } from 'vue'
+import { onMounted, ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSubcategoriesStore } from '../stores/subcategoiresStore'
 import { useCategoriesStore } from '../stores/categoriesStore'
@@ -446,6 +461,17 @@ export default {
 
         const listings = ref([])
         const total = ref(null)
+
+        const search = ref('')
+
+        let debounceTimer = null
+        const handleSearchInput = () => {
+            clearTimeout(debounceTimer)
+
+            debounceTimer = setTimeout(() => {
+                searchListings()
+            }, 300)
+        }
 
         const filters = ref({})
         const initializeFilterValues = () => {
@@ -729,9 +755,39 @@ export default {
             })
         }
 
+        const searchListings = async () => {
+            const query = search.value.trim()
+
+            // Empty search: restore the normal listings
+            if (!query) {
+                page.value = 1
+
+                if (isGlobalCategory.value) {
+                    await loadListingsGC(globalCategory.value)
+                } else {
+                    await loadListings(subcategoryId.value)
+                }
+
+                return
+            }
+
+            page.value = 1
+            try {
+                const data = await listingsStore.searchListings(query)
+                if (!data?.ok) return
+
+                listings.value = data.listings
+                total.value = data.total
+            } catch (exc) {
+                console.error(exc)
+            }
+        }
         
         onMounted(() => {
             fetchGlobalCategories()
+        })
+        onBeforeUnmount(() => {
+            clearTimeout(debounceTimer)
         })
 
         return {
@@ -757,6 +813,8 @@ export default {
             applyFilters,
             resetFilters,
             listingSelected,
+            search,
+            handleSearchInput,
         }
     }
 }
@@ -865,6 +923,78 @@ export default {
     font-size: 19px;
     color: #64748b;
     pointer-events: none;
+}
+
+/* SEARCH BAR */
+.search-section {
+    margin: 22px 0;
+}
+
+.search-wrapper {
+    display: flex;
+    align-items: center;
+    position: relative;
+    width: 100%;
+    height: 62px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.search-wrapper:focus-within {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.search-icon {
+    position: absolute;
+    left: 18px;
+    color: #475569;
+    font-size: 27px;
+    pointer-events: none;
+}
+
+.search-wrapper input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 16px 0 56px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.search-wrapper input::placeholder {
+    color: #94a3b8;
+    font-weight: 400;
+}
+
+.search-button {
+    align-self: stretch;
+    min-width: 120px;
+    padding: 0 25px;
+    border: none;
+    border-left: 1px solid #1e293b;
+    border-radius: 0;
+    background: #1e293b;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.search-button:hover {
+    background: #334155;
+}
+
+.search-button:active {
+    background: #0f172a;
 }
 
 /* PATH */

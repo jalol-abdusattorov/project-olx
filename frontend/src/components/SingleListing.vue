@@ -1,6 +1,7 @@
 <template>
     <article
         class="listing-row"
+        :class="{ 'listing-row--own': isOwnListing }"
         @click="$emit('select', listing)"
     >
         <!-- LEFT: THUMBNAIL -->
@@ -61,6 +62,8 @@
 </template>
 
 <script>
+import { useAuthStore } from '../stores/auth'
+
 export default {
     name: 'SingleListing',
     props: {
@@ -92,6 +95,16 @@ export default {
         }
     },
     computed: {
+        isOwnListing() {
+            const authStore = useAuthStore()
+
+            const sellerId = this.listing?.seller_id
+            const userId = authStore.user?.id
+
+            if (!sellerId || !userId) return false
+
+            return String(sellerId) === String(userId)
+        },
         thumbnailUrl() {
             if (Array.isArray(this.listing?.images) && this.listing.images.length) {
                 return this.listing.images[0]
@@ -168,6 +181,18 @@ export default {
 .listing-row:hover {
     border-color: #cbd5e1;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+/* Current user's listing */
+.listing-row--own {
+    background: #f2faf8;
+    border-color: #cce7df;
+}
+
+.listing-row--own:hover {
+    background: #eaf7f3;
+    border-color: #a8d5c8;
+    box-shadow: 0 2px 10px rgba(0, 90, 75, 0.08);
 }
 
 /* THUMBNAIL */

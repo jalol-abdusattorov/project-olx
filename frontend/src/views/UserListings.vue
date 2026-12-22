@@ -11,54 +11,85 @@
                 </div>
 
                 <div class="listing-statistics">
-                    <div class="statistics-total">
+                    <button
+                        type="button"
+                        class="statistics-total"
+                        :class="{ selected: selectedStatus === null }"
+                        @click="selectStatus(null)"
+                    >
                         <span class="total-label">ALL YOUR LISTINGS</span>
                         <strong>{{ count ?? 0 }}</strong>
                         <span class="total-caption">Total listings</span>
-                    </div>
+                    </button>
 
                     <div class="statistics-divider"></div>
 
                     <div class="statistics-statuses">
-                        <div class="status-item active">
+                        <button
+                            type="button"
+                            class="status-item active"
+                            :class="{ selected: selectedStatus === 'active' }"
+                            @click="selectStatus('active')"
+                        >
                             <span class="status-dot"></span>
                             <div>
                                 <strong>{{ activeCount }}</strong>
                                 <span>Active</span>
                             </div>
-                        </div>
+                        </button>
 
-                        <div class="status-item inactive">
+                        <button
+                            type="button"
+                            class="status-item inactive"
+                            :class="{ selected: selectedStatus === 'inactive' }"
+                            @click="selectStatus('inactive')"
+                        >
                             <span class="status-dot"></span>
                             <div>
                                 <strong>{{ inActiveCount }}</strong>
                                 <span>Inactive</span>
                             </div>
-                        </div>
+                        </button>
 
-                        <div class="status-item expired">
+                        <button
+                            type="button"
+                            class="status-item expired"
+                            :class="{ selected: selectedStatus === 'expired' }"
+                            @click="selectStatus('expired')"
+                        >
                             <span class="status-dot"></span>
                             <div>
                                 <strong>{{ expiredCount }}</strong>
                                 <span>Expired</span>
                             </div>
-                        </div>
+                        </button>
 
-                        <div class="status-item rejected">
+                        <button
+                            type="button"
+                            class="status-item rejected"
+                            :class="{ selected: selectedStatus === 'rejected' }"
+                            @click="selectStatus('rejected')"
+                        >
                             <span class="status-dot"></span>
                             <div>
                                 <strong>{{ rejectedCount }}</strong>
                                 <span>Rejected</span>
                             </div>
-                        </div>
+                        </button>
 
-                        <div class="status-item sold">
+                        <button
+                            type="button"
+                            class="status-item sold"
+                            :class="{ selected: selectedStatus === 'sold' }"
+                            @click="selectStatus('sold')"
+                        >
                             <span class="status-dot"></span>
                             <div>
                                 <strong>{{ soldCount }}</strong>
                                 <span>Sold</span>
                             </div>
-                        </div>
+                        </button>
+
                     </div>
                 </div>
             </header>
@@ -68,7 +99,9 @@
 
                 <div class="listings-header">
                     <div>
-                        <h2>YOUR LISTINGS</h2>
+                        <h2>
+                            {{ selectedStatus ? selectedStatus.toUpperCase() + ' LISTINGS' : 'YOUR LISTINGS' }}
+                        </h2>
                         <span class="results-count">
                             {{ total ?? 0 }} results
                         </span>
@@ -301,14 +334,26 @@ export default {
             return (page.value - 1) * limit.value
         })
 
-        const hasNextPage = computed(() => {
-            return page.value * limit.value < (total.value || 0)
-                && page.value < 25
-        })
+        const selectedStatus = ref(null)
+        const selectStatus = async (status) => {
+            if (selectedStatus.value === status) {
+                selectedStatus.value = null
+            } else {
+                selectedStatus.value = status
+            }
+
+            page.value = 1
+
+            await fetchUserListings()
+        }
 
         const fetchUserListings = async () => {
             try {
-                const data = await usersStore.fetchUserListings(limit.value, skip.value)
+                const data = await usersStore.fetchUserListings(
+                    limit.value,
+                    skip.value,
+                    selectedStatus.value
+                )
 
                 if (!data?.ok) {
                     throw new Error('Failed to fetch your listings.')
@@ -316,30 +361,40 @@ export default {
 
                 userListings.value = data.listings || []
                 total.value = data.total ?? 0
-                count.value = data.count ?? 0
 
-                activeCount.value = data.active_count ?? 0
-                inActiveCount.value = data.inactive_count ?? 0
-                expiredCount.value = data.expired_count ?? 0
-                rejectedCount.value = data.rejected_count ?? 0
-                soldCount.value = data.sold_count ?? 0
+                // Only update statistics when fetching all listings
+                if (!selectedStatus.value) {
+                    count.value = data.count ?? 0
+
+                    activeCount.value = data.active_count ?? 0
+                    inActiveCount.value = data.inactive_count ?? 0
+                    expiredCount.value = data.expired_count ?? 0
+                    rejectedCount.value = data.rejected_count ?? 0
+                    soldCount.value = data.sold_count ?? 0
+                }
+
             } catch (exc) {
                 console.error(exc)
             }
         }
 
+        const hasNextPage = computed(() => {
+            return page.value * limit.value < (total.value || 0)
+                && page.value < 25
+        })
         const nextPage = async () => {
-            if (!hasNextPage.value || loading.value) return
+            if (!hasNextPage.value || usersStore.loading) return
 
             page.value++
             await fetchUserListings()
         }
         const prevPage = async () => {
-            if (page.value <= 1 || loading.value) return
+            if (page.value <= 1 || usersStore.loading) return
 
             page.value--
             await fetchUserListings()
         }
+
 
         const openListing = (listing) => {
             router.push({
@@ -481,6 +536,7 @@ export default {
             total,
             loading: usersStore.loading,
             error: usersStore.error,
+
             page,
             limit,
             skip,
@@ -488,11 +544,16 @@ export default {
             prevPage,
             nextPage,
             fetchUserListings,
+
+            selectedStatus,
+            selectStatus,
+
             activeCount,
             inActiveCount,
             expiredCount,
             rejectedCount,
             soldCount,
+
             openListing,
             selectedListing,
             showDeleteModal,
@@ -657,6 +718,46 @@ export default {
 
     &.sold .status-dot {
         background: #4785d1;
+    }
+}
+
+.statistics-total {
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background 0.2s ease;
+
+    &.selected {
+        outline: 2px solid #008b8b;
+        outline-offset: 8px;
+    }
+}
+
+.status-item {
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 9px 10px;
+    border-radius: 7px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+
+    &:hover {
+        background: #f5f8f8;
+    }
+
+    &.selected {
+        background: #eaf3f3;
+        border-color: #b7cece;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #008b8b;
+        outline-offset: 2px;
     }
 }
 

@@ -1,5 +1,5 @@
 from datetime import datetime as dt, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 from bson import ObjectId
 import bson
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -152,6 +152,7 @@ def delete_user_account(
 def get_users_listings(
     limit: int = Query(20, ge=1, le=100),
     skip: int = Query(0, ge=0),
+    status: Literal["active", "inactive", "expired", "rejected", "sold"] | None = None,
     current_user: str = Depends(get_current_user_id)
 ):
     try:
@@ -160,6 +161,7 @@ def get_users_listings(
         raise invalid_id_exception
 
     query = { "seller_id": oid }
+    if status: query["status"] = status
 
     cursor = (
         listings_collection.find(query)
@@ -169,22 +171,25 @@ def get_users_listings(
     )
 
     listings = list(cursor)
-    total = listings_collection.count_documents(query)
 
-    query['status'] = "active"
-    active_count = listings_collection.count_documents(query)
+    # Statistics -- "active", "inactive", "expired", "rejected" and "sold"
+    second_query = { "seller_id": oid }
+    total = listings_collection.count_documents(second_query)
 
-    query['status'] = "inactive"
-    inactive_count = listings_collection.count_documents(query)
+    second_query['status'] = "active"
+    active_count = listings_collection.count_documents(second_query)
 
-    query['status'] = "expired"
-    expired_count = listings_collection.count_documents(query)
+    second_query['status'] = "inactive"
+    inactive_count = listings_collection.count_documents(second_query)
 
-    query['status'] = "rejected"
-    rejected_count = listings_collection.count_documents(query)
+    second_query['status'] = "expired"
+    expired_count = listings_collection.count_documents(second_query)
 
-    query['status'] = "sold"
-    sold_count = listings_collection.count_documents(query)
+    second_query['status'] = "rejected"
+    rejected_count = listings_collection.count_documents(second_query)
+
+    second_query['status'] = "sold"
+    sold_count = listings_collection.count_documents(second_query)
 
     return {
         "ok": True,
@@ -199,3 +204,4 @@ def get_users_listings(
         "total": len(listings),
         "listings": serialize_listings(listings, keep_buyer=True),
     }
+

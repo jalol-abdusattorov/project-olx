@@ -493,10 +493,8 @@ export default {
         const route = useRoute()
         const router = useRouter()
 
-        // User
         const user = ref({})
 
-        // Listing data
         const listing = ref(null)
         const seller = ref(null)
         const path = ref(null)
@@ -504,7 +502,6 @@ export default {
         const loading = ref(true)
         const phoneVisible = ref(false)
 
-        // Purchase modal state
         const showBuyModal = ref(false)
         const purchaseLoading = ref(false)
         const purchaseError = ref(null)
@@ -512,7 +509,6 @@ export default {
         // Purchase success modal
         const showSuccessModal = ref(false)
 
-        // Listing ID
         const listingId = computed(() => {
             return route.params.listingId || null
         })
@@ -527,7 +523,6 @@ export default {
             return String(currentUserId) === String(sellerId)
         })
 
-        // Open purchase confirmation modal
         const openBuyModal = () => {
             if (
                 listing.value?.status !== 'active' ||
@@ -540,20 +535,16 @@ export default {
             showBuyModal.value = true
         }
 
-        // Close purchase confirmation modal
         const closeBuyModal = () => {
             if (purchaseLoading.value) return
 
             showBuyModal.value = false
             purchaseError.value = null
         }
-
-        // Close success modal
         const closeSuccessModal = () => {
             showSuccessModal.value = false
         }
 
-        // Purchase listing
         const buyListing = async () => {
             if (
                 listing.value?.status !== 'active' ||
@@ -615,7 +606,6 @@ export default {
             }
         }
 
-        // Fetch listing details
         const fetchDetails = async () => {
             listing.value = null
             seller.value = null
@@ -658,7 +648,6 @@ export default {
             }
         }
 
-        // Fetch current user's information
         const getUserDetails = async () => {
             const userId = authStore.user?.id
 
@@ -679,7 +668,6 @@ export default {
             }
         }
 
-        // Price
         const formattedPrice = computed(() => {
             const price = listing.value?.payment?.price
 
@@ -687,8 +675,6 @@ export default {
 
             return new Intl.NumberFormat('en-US').format(price)
         })
-
-        // Listing location
         const locationText = computed(() => {
             if (!listing.value?.location) {
                 return 'Location not specified'
@@ -700,8 +686,6 @@ export default {
                 .filter(Boolean)
                 .join(', ')
         })
-
-        // Listing creation date
         const formattedDate = computed(() => {
             if (!listing.value?.created_at) return ''
 
@@ -713,8 +697,6 @@ export default {
                 year: 'numeric'
             })
         })
-
-        // Attribute badges
         const attributeBadges = computed(() => {
             if (!listing.value) return []
 
@@ -764,7 +746,7 @@ export default {
             return badges
         })
 
-        // Seller phone
+        // Seller
         const formattedPhone = computed(() => {
             const phone = seller.value?.profile?.phone
 
@@ -781,23 +763,17 @@ export default {
 
             return phone
         })
-
-        // Seller initial
         const sellerInitial = computed(() => {
             const fullname = seller.value?.profile?.fullname
 
             return fullname?.charAt(0)?.toUpperCase() || 'S'
         })
-
-        // Listing initial for receipt placeholder
         const listingInitial = computed(() => {
             return listing.value?.title
                 ?.trim()
                 ?.charAt(0)
                 ?.toUpperCase() || 'L'
         })
-
-        // Seller name
         const sellerName = computed(() => {
             return (
                 seller.value?.profile?.fullname ||
@@ -805,8 +781,6 @@ export default {
                 ''
             )
         })
-
-        // Seller location
         const sellerLocation = computed(() => {
             if (!seller.value?.location) return ''
 
@@ -816,8 +790,6 @@ export default {
                 .filter(Boolean)
                 .join(', ')
         })
-
-        // Seller registration date
         const sellerJoinDate = computed(() => {
             if (!seller.value?.created_at) return ''
 
@@ -828,8 +800,6 @@ export default {
                 year: 'numeric'
             })
         })
-
-        // Seller last active
         const sellerLastActive = computed(() => {
             const lastActive = seller.value?.last_active
 
@@ -868,20 +838,17 @@ export default {
             return `http://localhost:8000${image}`
         }
 
-        // Watch listing ID
         watch(
             listingId,
             fetchDetails,
             { immediate: true }
         )
 
-        // Load current user
         onMounted(() => {
             getUserDetails()
         })
 
         return {
-            // Data
             user,
             listing,
             seller,
@@ -889,13 +856,11 @@ export default {
             listingId,
             loading,
 
-            // Listing information
             formattedPrice,
             locationText,
             formattedDate,
             attributeBadges,
 
-            // Seller information
             sellerInitial,
             sellerName,
             formattedPhone,
@@ -919,11 +884,9 @@ export default {
             closeBuyModal,
             isItUsersListing,
 
-            // Success modal
             showSuccessModal,
             closeSuccessModal,
 
-            // Router
             router
         }
     }

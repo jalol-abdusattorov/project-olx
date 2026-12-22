@@ -1,5 +1,6 @@
 from datetime import datetime as dt, timezone, timedelta
 import json
+import re
 from typing import Annotated
 import bson
 from bson import ObjectId
@@ -351,6 +352,47 @@ def get_single_listing(
         "listing": listing,
         "seller": seller,
         "path": path,
+    }
+
+
+# AUTHORIZED
+@router.get("/listings/search/search-by-title")
+def search_listings_by_title(
+    search: str,
+    current_user: str = Depends(get_current_user_id)
+):
+    search = search.strip()
+    if not search:
+        raise HTTPException(status_code=403, detail="Search can't be empty")
+
+    safe_target = re.escape(search)
+
+    skip = 0
+    limit = 50
+
+    cursor = listings_collection.aggregate([
+        {
+            "$match": {
+                "title": {
+                    "$regex": safe_target,
+                    "$options": "i"
+                }
+            }
+        },
+        {
+            "$skip": skip
+        },
+        {
+            "$limit": limit
+        }
+    ])
+
+    listings = list(cursor)
+
+    return {
+        "ok": True,
+        "total": len(listings),
+        "listings": serialize_listings(listings),
     }
 
 
