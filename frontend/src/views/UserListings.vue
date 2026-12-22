@@ -362,17 +362,13 @@ export default {
                 userListings.value = data.listings || []
                 total.value = data.total ?? 0
 
-                // Only update statistics when fetching all listings
-                if (!selectedStatus.value) {
-                    count.value = data.count ?? 0
+                count.value = data.count ?? 0
 
-                    activeCount.value = data.active_count ?? 0
-                    inActiveCount.value = data.inactive_count ?? 0
-                    expiredCount.value = data.expired_count ?? 0
-                    rejectedCount.value = data.rejected_count ?? 0
-                    soldCount.value = data.sold_count ?? 0
-                }
-
+                activeCount.value = data.active_count ?? 0
+                inActiveCount.value = data.inactive_count ?? 0
+                expiredCount.value = data.expired_count ?? 0
+                rejectedCount.value = data.rejected_count ?? 0
+                soldCount.value = data.sold_count ?? 0
             } catch (exc) {
                 console.error(exc)
             }

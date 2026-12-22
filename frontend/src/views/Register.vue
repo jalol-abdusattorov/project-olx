@@ -2,150 +2,155 @@
     <main class="page">
         <div class="card">
             <div class="header">
-                <h1>Create account</h1>
-                <p class="subtitle">Step {{ currentStep }} of 4 — {{ stepTitles[currentStep - 1] }}</p>
-            </div>
-
-            <div class="steps" aria-label="Registration steps">
-                <div
-                    v-for="step in 4"
-                    :key="step"
-                    :class="[
-                        'step-bar',
-                        { 'step-bar--active': step === currentStep },
-                        { 'step-bar--done': step < currentStep }
-                    ]"
-                ></div>
-            </div>
-
-            <form @submit.prevent="currentStep === 4 ? handleSubmit() : nextStep()">
-                <!-- STEP 1: USERNAME & EMAIL -->
-                <template v-if="currentStep === 1">
-                    <div class="field">
-                        <label for="username">Username</label>
-                        <input id="username" v-model="username" type="text" placeholder="john_doe" />
-                    </div>
-
-                    <div class="field">
-                        <label for="email">Email</label>
-                        <input id="email" v-model="email" type="email" placeholder="you@example.com" />
-                    </div>
-                </template>
-
-                <!-- STEP 2: PASSWORD & CONFIRM -->
-                <template v-else-if="currentStep === 2">
-                    <div class="field">
-                        <div class="label-row">
-                            <label for="password">Password</label>
-                            <button
-                                type="button"
-                                class="toggle-btn"
-                                @click="showPassword = !showPassword"
-                            >
-                                {{ showPassword ? 'Hide' : 'Show' }}
-                            </button>
-                        </div>
-                        <input
-                            id="password"
-                            v-model="password"
-                            :type="showPassword ? 'text' : 'password'"
-                            placeholder="••••••••"
-                        />
-                    </div>
-
-                    <div class="field">
-                        <label for="passwordConfirmation">Confirm password</label>
-                        <input
-                            id="passwordConfirmation"
-                            v-model="passwordConfirmation"
-                            :type="showPassword ? 'text' : 'password'"
-                            placeholder="••••••••"
-                        />
-                    </div>
-                </template>
-
-                <!-- STEP 3: FULLNAME, PHONE & ABOUT -->
-                <template v-else-if="currentStep === 3">
-                    <div class="field">
-                        <label for="fullname">Full name</label>
-                        <input id="fullname" v-model="fullname" type="text" placeholder="John Doe" />
-                    </div>
-
-                    <div class="field">
-                        <label for="phone">Phone</label>
-                        <input id="phone" v-model="phone" type="tel" placeholder="+998901234567" />
-                    </div>
-
-                    <div class="field">
-                        <label for="about">About <span class="optional">(optional)</span></label>
-                        <textarea id="about" v-model="about" placeholder="A short bio..."></textarea>
-                    </div>
-                </template>
-
-                <!-- STEP 4: COUNTRY CODE, CITY & DISTRICT -->
-                <template v-else-if="currentStep === 4">
-                    <div class="field">
-                        <label for="countryCode">Country code (ISO 3166-1 alpha-3)</label>
-                        <input
-                            id="countryCode"
-                            v-model="countryCode"
-                            type="text"
-                            placeholder="UZB"
-                            maxlength="3"
-                        />
-                    </div>
-
-                    <div class="field">
-                        <label for="city">City</label>
-                        <input id="city" v-model="city" type="text" placeholder="Tashkent" />
-                    </div>
-
-                    <div class="field">
-                        <label for="district">District</label>
-                        <input id="district" v-model="district" type="text" placeholder="Sergeli" />
-                    </div>
-                </template>
-
-                <div class="actions">
-                    <button
-                        v-if="currentStep > 1"
-                        type="button"
-                        class="btn btn--secondary"
-                        :disabled="isSubmitting"
-                        @click="prevStep"
-                    >
-                        Back
-                    </button>
-
-                    <button
-                        v-if="currentStep < 4"
-                        type="submit"
-                        class="btn btn--primary"
-                    >
-                        Next
-                    </button>
-
-                    <button
-                        v-else
-                        type="submit"
-                        class="btn btn--primary"
-                        :disabled="isSubmitting"
-                    >
-                        {{ isSubmitting ? 'Creating account...' : 'Create account' }}
-                    </button>
+                <div class="header-top">
+                    <h1>Create account</h1>
+                    <span class="step-count">{{ currentStep }} / 4</span>
                 </div>
-            </form>
+                <p class="subtitle">{{ stepTitles[currentStep - 1] }}</p>
 
-            <p v-if="error" class="error">
-                {{ error }}
-            </p>
+                <div class="steps" aria-label="Registration steps">
+                    <div
+                        v-for="step in 4"
+                        :key="step"
+                        :class="[
+                            'step-bar',
+                            { 'step-bar--active': step === currentStep },
+                            { 'step-bar--done': step < currentStep }
+                        ]"
+                    ></div>
+                </div>
+            </div>
 
-            <p class="login-prompt">
-                Already have an account?
-                <router-link :to="{ name: 'Login' }" class="login-link">
-                    Login
-                </router-link>
-            </p>
+            <div class="content">
+                <form @submit.prevent="currentStep === 4 ? handleSubmit() : nextStep()">
+                    <!-- STEP 1: USERNAME & EMAIL -->
+                    <template v-if="currentStep === 1">
+                        <div class="field">
+                            <label for="username">Username</label>
+                            <input id="username" v-model="username" type="text" placeholder="john_doe" />
+                        </div>
+
+                        <div class="field">
+                            <label for="email">Email</label>
+                            <input id="email" v-model="email" type="email" placeholder="you@example.com" />
+                        </div>
+                    </template>
+
+                    <!-- STEP 2: PASSWORD & CONFIRM -->
+                    <template v-else-if="currentStep === 2">
+                        <div class="field">
+                            <label for="password">Password</label>
+                            <div class="input-wrap">
+                                <input
+                                    id="password"
+                                    v-model="password"
+                                    :type="showPassword ? 'text' : 'password'"
+                                    placeholder="••••••••"
+                                />
+                                <button
+                                    type="button"
+                                    class="toggle-btn"
+                                    @click="showPassword = !showPassword"
+                                >
+                                    {{ showPassword ? 'Hide' : 'Show' }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="passwordConfirmation">Confirm password</label>
+                            <input
+                                id="passwordConfirmation"
+                                v-model="passwordConfirmation"
+                                :type="showPassword ? 'text' : 'password'"
+                                placeholder="••••••••"
+                            />
+                        </div>
+                    </template>
+
+                    <!-- STEP 3: FULLNAME, PHONE & ABOUT -->
+                    <template v-else-if="currentStep === 3">
+                        <div class="field">
+                            <label for="fullname">Full name</label>
+                            <input id="fullname" v-model="fullname" type="text" placeholder="John Doe" />
+                        </div>
+
+                        <div class="field">
+                            <label for="phone">Phone</label>
+                            <input id="phone" v-model="phone" type="tel" placeholder="+998901234567" />
+                        </div>
+
+                        <div class="field">
+                            <label for="about">About <span class="optional">(optional)</span></label>
+                            <textarea id="about" v-model="about" placeholder="A short bio..."></textarea>
+                        </div>
+                    </template>
+
+                    <!-- STEP 4: COUNTRY CODE, CITY & DISTRICT -->
+                    <template v-else-if="currentStep === 4">
+                        <div class="field">
+                            <label for="countryCode">Country code (ISO 3166-1 alpha-3)</label>
+                            <input
+                                id="countryCode"
+                                v-model="countryCode"
+                                type="text"
+                                placeholder="UZB"
+                                maxlength="3"
+                            />
+                        </div>
+
+                        <div class="field">
+                            <label for="city">City</label>
+                            <input id="city" v-model="city" type="text" placeholder="Tashkent" />
+                        </div>
+
+                        <div class="field">
+                            <label for="district">District</label>
+                            <input id="district" v-model="district" type="text" placeholder="Sergeli" />
+                        </div>
+                    </template>
+
+                    <p v-if="error" class="error">
+                        {{ error }}
+                    </p>
+
+                    <div class="actions">
+                        <button
+                            v-if="currentStep > 1"
+                            type="button"
+                            class="btn btn--secondary"
+                            :disabled="isSubmitting"
+                            @click="prevStep"
+                        >
+                            Back
+                        </button>
+
+                        <button
+                            v-if="currentStep < 4"
+                            type="submit"
+                            class="btn btn--primary"
+                        >
+                            Next
+                        </button>
+
+                        <button
+                            v-else
+                            type="submit"
+                            class="btn btn--primary"
+                            :disabled="isSubmitting"
+                        >
+                            {{ isSubmitting ? 'Creating account...' : 'Create account' }}
+                        </button>
+                    </div>
+                </form>
+
+                <p class="login-prompt">
+                    Already have an account?
+                    <router-link :to="{ name: 'Login' }" class="login-link">
+                        Login
+                    </router-link>
+                </p>
+            </div>
         </div>
     </main>
 </template>
@@ -479,53 +484,77 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px;
-    background: transparent;
+    padding: 32px 20px;
+    background: #f2f4f5;
 }
 
 .card {
     width: 100%;
-    max-width: 400px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 24px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    max-width: 420px;
+    background: #fafbfc;
+    border: 1px solid #d5dcde;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 47, 52, 0.06);
+}
+
+.header {
+    padding: 22px 28px 18px;
+    background: #002f34;
+    color: #f2f4f5;
+}
+
+.header-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .header h1 {
-    margin: 0 0 4px;
-    font-size: 20px;
+    margin: 0;
+    font-size: 21px;
     font-weight: 700;
-    color: #0f172a;
+    color: #f2f4f5;
+}
+
+.step-count {
+    font-size: 12px;
+    font-weight: 700;
+    color: #23e5db;
+    letter-spacing: 0.04em;
 }
 
 .subtitle {
-    margin: 0;
+    margin: 4px 0 0;
     font-size: 13px;
-    color: #64748b;
+    color: #a3bec1;
 }
 
 .steps {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
-    margin: 16px 0 20px;
+    margin-top: 14px;
 }
 
 .step-bar {
     height: 4px;
     border-radius: 999px;
-    background: #e2e8f0;
+    background: rgba(242, 244, 245, 0.2);
     transition: background-color 0.2s ease;
 }
 
 .step-bar--done {
-    background: #93c5fd;
+    background: rgba(35, 229, 219, 0.55);
 }
 
 .step-bar--active {
-    background: #2563eb;
+    background: #23e5db;
+}
+
+.content {
+    padding: 24px 28px 26px;
 }
 
 form {
@@ -540,59 +569,83 @@ form {
     gap: 6px;
 }
 
-.label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
 label {
     font-size: 13px;
     font-weight: 600;
-    color: #334155;
+    color: #002f34;
 }
 
 .optional {
     font-weight: 400;
-    color: #94a3b8;
+    color: #6b8487;
 }
 
-.toggle-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    font-size: 12px;
-    font-weight: 600;
-    color: #2563eb;
-    cursor: pointer;
-}
-
-.toggle-btn:hover {
-    text-decoration: underline;
+.input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
 }
 
 input,
 textarea {
     width: 100%;
-    padding: 9px 11px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1.5px solid #c5d0d3;
+    border-radius: 6px;
     font-size: 14px;
     font-family: inherit;
-    color: #0f172a;
+    color: #002f34;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.input-wrap input {
+    padding-right: 54px;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #7c9598;
+}
+
 input:focus,
 textarea:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    border-color: #002f34;
+    box-shadow: 0 0 0 3px rgba(71, 85, 105, 0.28);
 }
 
 textarea {
     resize: vertical;
     min-height: 76px;
+}
+
+.toggle-btn {
+    position: absolute;
+    right: 8px;
+    background: none;
+    border: none;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #002f34;
+    cursor: pointer;
+}
+
+.toggle-btn:hover {
+    background: #e4eaec;
+}
+
+.error {
+    margin: 0;
+    padding: 9px 11px;
+    border-radius: 6px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    font-size: 13px;
+    white-space: pre-line;
 }
 
 .actions {
@@ -603,67 +656,59 @@ textarea {
 
 .btn {
     flex: 1;
-    padding: 10px 14px;
-    border-radius: 8px;
+    padding: 11px 16px;
+    border-radius: 6px;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
-    border: 1px solid transparent;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    border: 1.5px solid #002f34;
+    outline: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .btn--primary {
-    background: #2563eb;
-    color: #ffffff;
+    background: #002f34;
+    color: #f2f4f5;
 }
 
 .btn--primary:hover:not(:disabled) {
-    background: #1d4ed8;
+    background: #00464d;
+    border-color: #00464d;
 }
 
 .btn--secondary {
-    background: #ffffff;
-    color: #334155;
-    border-color: #cbd5e1;
+    background: transparent;
+    color: #002f34;
 }
 
 .btn--secondary:hover:not(:disabled) {
-    background: #f1f5f9;
+    background: #e4eaec;
 }
 
 .btn:disabled {
-    opacity: 0.6;
+    opacity: 0.65;
     cursor: not-allowed;
 }
 
-.error {
-    margin: 14px 0 0;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    color: #dc2626;
-    font-size: 13px;
-    white-space: pre-line;
-}
-
 .login-prompt {
-    margin: 18px 0 0;
-    padding-top: 14px;
-    border-top: 1px solid #f1f5f9;
+    margin: 20px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid #d5dcde;
     font-size: 13px;
-    color: #64748b;
+    color: #406367;
     text-align: center;
 }
 
 .login-link {
-    color: #2563eb;
-    font-weight: 600;
+    color: #002f34;
+    font-weight: 700;
     text-decoration: none;
     margin-left: 4px;
+    border-bottom: 2px solid #23e5db;
+    padding-bottom: 1px;
 }
 
 .login-link:hover {
-    text-decoration: underline;
+    background: rgba(35, 229, 219, 0.2);
 }
 </style>

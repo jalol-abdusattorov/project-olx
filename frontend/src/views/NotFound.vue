@@ -1,16 +1,23 @@
 <template>
     <main class="page">
         <div class="card">
-            <span class="code">404</span>
-            <h1>Page not found</h1>
-            <p class="subtitle">
-                The page you're looking for doesn't exist or may have moved.
-            </p>
+            <div class="accent-bar" aria-hidden="true"></div>
 
-            <div class="actions">
-                <button type="button" class="btn btn--secondary" @click="goBack">
-                    Go back
-                </button>
+            <div class="content">
+                <div class="code">404</div>
+                <h1>We couldn't find this listing</h1>
+                <p class="subtitle">
+                    It may have been sold, removed by the seller, or the link you followed might be broken.
+                </p>
+
+                <div class="actions">
+                    <button type="button" class="btn btn--primary" @click="goHome">
+                        Browse home
+                    </button>
+                    <button type="button" class="btn btn--secondary" @click="goBack">
+                        Go back
+                    </button>
+                </div>
             </div>
         </div>
     </main>
@@ -27,9 +34,13 @@ export default {
         const goBack = () => {
             router.back()
         }
+        const goHome = () => {
+            router.push({ name: "Home" })
+        }
 
         return {
-            goBack
+            goBack,
+            goHome,
         }
     }
 }
@@ -47,46 +58,52 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px;
-    background: transparent;
+    padding: 32px 20px;
+    background: #f2f4f5;
 }
 
 .card {
     width: 100%;
-    max-width: 400px;
-    text-align: center;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    max-width: 440px;
+    background: #fafbfc;
+    border: 1px solid #d5dcde;
     border-radius: 12px;
-    padding: 28px 24px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+    box-shadow: 0 10px 28px rgba(0, 47, 52, 0.07);
+}
+
+.accent-bar {
+    height: 5px;
+    width: 100%;
+    background: linear-gradient(90deg, #002f34 0%, #002f34 72%, #23e5db 72%, #23e5db 100%);
+}
+
+.content {
+    padding: 32px 28px 28px;
 }
 
 .code {
-    display: inline-block;
-    font-size: 13px;
+    font-size: 56px;
     font-weight: 800;
-    letter-spacing: 0.06em;
-    color: #2563eb;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    padding: 4px 10px;
-    border-radius: 999px;
-    margin-bottom: 12px;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    color: #002f34;
+    margin-bottom: 14px;
 }
 
 h1 {
     margin: 0 0 8px;
     font-size: 22px;
     font-weight: 700;
-    color: #0f172a;
+    letter-spacing: -0.02em;
+    color: #002f34;
 }
 
 .subtitle {
-    margin: 0 0 22px;
+    margin: 0 0 24px;
     font-size: 14px;
-    color: #64748b;
-    line-height: 1.5;
+    line-height: 1.55;
+    color: #406367;
 }
 
 .actions {
@@ -96,32 +113,36 @@ h1 {
 
 .btn {
     flex: 1;
-    padding: 10px 14px;
-    border-radius: 8px;
+    padding: 11px 16px;
+    border-radius: 6px;
     font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
+    font-weight: 700;
     cursor: pointer;
-    border: 1px solid transparent;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    border: 1.5px solid #002f34;
+    outline: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .btn--primary {
-    background: #2563eb;
-    color: #ffffff;
+    background: #002f34;
+    color: #f2f4f5;
 }
 
 .btn--primary:hover {
-    background: #1d4ed8;
+    background: #00464d;
+    border-color: #00464d;
 }
 
 .btn--secondary {
-    background: #ffffff;
-    color: #334155;
-    border-color: #cbd5e1;
+    background: transparent;
+    color: #002f34;
 }
 
 .btn--secondary:hover {
-    background: #f1f5f9;
+    background: #e4eaec;
+}
+
+.btn:focus-visible {
+    box-shadow: 0 0 0 3px rgba(35, 229, 219, 0.45);
 }
 </style>
